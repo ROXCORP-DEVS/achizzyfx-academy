@@ -53,7 +53,7 @@ export async function integrationRoutes(fastify: FastifyInstance) {
   fastify.post("/api/v1/integrations/exness/verify", {
     preHandler: [fastify.authenticateJwt]
   }, async (request, reply) => {
-    const userId = request.user!.userId;
+    const userId = (request as any).user!.userId;
     const body = request.body as { exnessEmail?: string; exnessClientUid?: string };
 
     const user = await db.query.users.findFirst({

@@ -11,14 +11,15 @@ export interface JwtPayload {
 export async function authenticateJwt(request: FastifyRequest, reply: FastifyReply) {
   try {
     const payload = await request.jwtVerify<JwtPayload>();
-    request.user = payload;
+    (request as any).user = payload;
   } catch (err) {
     return reply.status(401).send({ error: "Unauthorized", message: "Invalid or expired JWT token." });
   }
 }
 
 export async function enforceSingleDeviceSession(request: FastifyRequest, reply: FastifyReply) {
-  if (!request.user) {
+  const user = (request as any).user as JwtPayload | undefined;
+  if (!user) {
     return reply.status(401).send({ error: "Unauthorized" });
   }
 
@@ -32,7 +33,7 @@ export async function enforceSingleDeviceSession(request: FastifyRequest, reply:
   // Check if current device fingerprint is active
   const activeDevice = await db.query.userDevices.findFirst({
     where: and(
-      eq(schema.userDevices.userId, request.user.userId),
+      eq(schema.userDevices.userId, user.userId),
       eq(schema.userDevices.deviceFingerprint, fingerprint),
       eq(schema.userDevices.isActive, true)
     )
@@ -53,7 +54,8 @@ export async function enforceSingleDeviceSession(request: FastifyRequest, reply:
 
 export function requireRole(roles: Array<"STUDENT" | "INSTRUCTOR" | "ADMIN">) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!request.user || !roles.includes(request.user.role)) {
+    const user = (request as any).user as JwtPayload | undefined;
+    if (!user || !roles.includes(user.role)) {
       return reply.status(403).send({ error: "Forbidden", message: "Insufficient permissions." });
     }
   };

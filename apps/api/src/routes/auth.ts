@@ -98,7 +98,7 @@ export async function authRoutes(fastify: FastifyInstance) {
         telegramChatId: parsed.data.telegramChatId,
         telegramUsername: parsed.data.telegramUsername
       })
-      .where(eq(schema.users.id, request.user!.userId));
+      .where(eq(schema.users.id, (request as any).user!.userId));
 
     return reply.send({ success: true, message: "Telegram account linked successfully." });
   });

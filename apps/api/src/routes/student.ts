@@ -15,7 +15,7 @@ export async function studentRoutes(fastify: FastifyInstance) {
     });
 
     const userProgress = await db.query.userLessonProgress.findMany({
-      where: eq(schema.userLessonProgress.userId, request.user!.userId)
+      where: eq(schema.userLessonProgress.userId, (request as any).user!.userId)
     });
 
     return reply.send({
@@ -73,7 +73,7 @@ export async function studentRoutes(fastify: FastifyInstance) {
       return reply.status(400).send({ error: "Validation Error", details: parsed.error.format() });
     }
 
-    const userId = request.user!.userId;
+    const userId = (request as any).user!.userId;
     const { progress_ops, checkpoint_ops, journal_ops } = parsed.data;
 
     const processedProgressKeys: string[] = [];
@@ -172,7 +172,7 @@ export async function studentRoutes(fastify: FastifyInstance) {
 
     // Return signed playback URL token valid for 15 minutes
     const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
-    const token = `cf_stream_token_${id}_${request.user!.userId}_${expiresAt}`;
+    const token = `cf_stream_token_${id}_${(request as any).user!.userId}_${expiresAt}`;
 
     return reply.send({
       lesson_id: id,
