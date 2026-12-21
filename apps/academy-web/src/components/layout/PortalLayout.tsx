@@ -10,6 +10,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { AmbientBackground } from '@/components/shared/AmbientBackground'
 
 const NAV_ITEMS = [
   { key: 'desk', label: 'Dashboard', href: '/portal', icon: LayoutDashboard, exact: true },
@@ -34,15 +35,13 @@ export function PortalLayout() {
   const { user, logout } = useAuth()
   const location = useLocation()
 
-  const displayName = user?.fullName?.split(' ')[0] || user?.telegramUsername || 'Trader'
-  const tierLabel = user?.tier === 'ELITE_DESK' ? 'Elite Desk'
-    : user?.tier === 'IB_PRO' ? 'IB Pro'
-    : 'Foundation'
+  const displayName = (user as any)?.first_name || (user as any)?.username || 'Trader'
+  const tierLabel = ((user as any)?.access_tier || 'unverified').replace(/_/g, ' ').replace(/^\w/, (c: string) => c.toUpperCase())
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
       <div className={cn('flex h-14 items-center border-b border-[#d4af37]/10 px-4', collapsed && 'justify-center px-2')}>
-        <NavLink to="/portal" className="flex items-center gap-2.5 group">
+        <NavLink to="/portal" className="flex items-center gap-2.5 group" aria-label="AchizzyFX Trading Desk Home">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/25 shadow-[0_0_12px_rgba(212,175,55,0.15)]">
             <svg className="h-[18px] w-[18px] text-[#d4af37]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
@@ -60,7 +59,7 @@ export function PortalLayout() {
         </button>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto p-3 scrollbar-hide">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto p-3 scrollbar-hide" aria-label="Portal navigation">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
           const isActive = item.exact
@@ -122,8 +121,10 @@ export function PortalLayout() {
 
   return (
     <div className="min-h-screen selection:bg-[#d4af37]/30 selection:text-[#f3d97d]" style={{ background: 'radial-gradient(circle at 50% 0%, #0b1e14 0%, #060d0a 58%, #040907 100%)' }}>
-      <div className="fixed rounded-full pointer-events-none z-[1]" style={{ width: '40vw', height: '40vw', maxWidth: 560, maxHeight: 560, top: '-10%', left: '-6%', background: 'radial-gradient(circle, rgba(24, 183, 107, 0.18) 0%, rgba(24, 183, 107, 0) 70%)', filter: 'blur(100px)', animation: 'orbBreathe 11s ease-in-out infinite' }} aria-hidden="true" />
-      <div className="fixed rounded-full pointer-events-none z-[1]" style={{ width: '38vw', height: '38vw', maxWidth: 520, maxHeight: 520, bottom: '-12%', right: '-6%', background: 'radial-gradient(circle, rgba(212, 175, 55, 0.15) 0%, rgba(212, 175, 55, 0) 70%)', filter: 'blur(100px)', animation: 'orbBreathe 13s ease-in-out infinite reverse' }} aria-hidden="true" />
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-lg focus:bg-[#d4af37] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[#07130d]">
+        Skip to content
+      </a>
+      <AmbientBackground variant="portal" />
 
       {mobileOpen && <div className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden" onClick={() => setMobileOpen(false)} />}
 
@@ -166,7 +167,7 @@ export function PortalLayout() {
                 <DropdownMenuLabel>
                   <div className="flex flex-col space-y-1">
                     <span className="text-sm font-medium text-white">{displayName}</span>
-                    {user?.telegramUsername && <span className="text-xs text-slate-400">@{user.telegramUsername}</span>}
+                    {(user as any)?.username && <span className="text-xs text-slate-400">@{(user as any).username}</span>}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator className="bg-[#d4af37]/10" />
@@ -183,12 +184,12 @@ export function PortalLayout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">
+        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6" style={{ viewTransitionName: 'portal-content' }}>
           <Outlet />
         </main>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="fixed bottom-0 left-0 right-0 z-30 lg:hidden border-t border-[#d4af37]/10 bg-[#07130d]/95 backdrop-blur-xl">
+        <nav className="fixed bottom-0 left-0 right-0 z-30 lg:hidden border-t border-[#d4af37]/10 bg-[#07130d]/95 backdrop-blur-xl" aria-label="Mobile navigation">
           <div className="flex items-center justify-around px-2 py-2">
             {MOBILE_NAV.map((item) => {
               const Icon = item.icon

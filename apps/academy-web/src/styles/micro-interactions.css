@@ -1,0 +1,110 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MICRO-INTERACTIONS — Reusable animation utility classes
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Slide Reveal (expand/collapse panels) ──────────────────────────────── */
+@keyframes slideRevealDown {
+  from { opacity: 0; max-height: 0; transform: translateY(-8px); }
+  to { opacity: 1; max-height: 500px; transform: translateY(0); }
+}
+
+@keyframes slideRevealUp {
+  from { opacity: 1; max-height: 500px; transform: translateY(0); }
+  to { opacity: 0; max-height: 0; transform: translateY(-8px); }
+}
+
+.animate-slide-reveal {
+  animation: slideRevealDown 250ms ease-out forwards;
+  overflow: hidden;
+}
+
+/* ─── Counter Flip (number change) ───────────────────────────────────────── */
+@keyframes counterFlip {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  30% { transform: translateY(-40%) scale(0.95); opacity: 0; }
+  60% { transform: translateY(40%) scale(0.95); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.animate-counter-flip {
+  animation: counterFlip 400ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ─── Ripple (button click feedback) ─────────────────────────────────────── */
+@keyframes rippleExpand {
+  0% { transform: scale(0); opacity: 0.4; }
+  100% { transform: scale(4); opacity: 0; }
+}
+
+.ripple-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--ripple-x, 50%) var(--ripple-y, 50%), rgba(212, 175, 55, 0.3) 0%, transparent 60%);
+  transform: scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ripple-container:active::after {
+  animation: rippleExpand 500ms ease-out forwards;
+}
+
+/* ─── Stagger In (list items) ────────────────────────────────────────────── */
+@keyframes staggerIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.stagger-item {
+  animation: staggerIn 300ms ease-out both;
+}
+
+.stagger-item:nth-child(1) { animation-delay: 0ms; }
+.stagger-item:nth-child(2) { animation-delay: 50ms; }
+.stagger-item:nth-child(3) { animation-delay: 100ms; }
+.stagger-item:nth-child(4) { animation-delay: 150ms; }
+.stagger-item:nth-child(5) { animation-delay: 200ms; }
+.stagger-item:nth-child(6) { animation-delay: 250ms; }
+.stagger-item:nth-child(7) { animation-delay: 300ms; }
+.stagger-item:nth-child(8) { animation-delay: 350ms; }
+.stagger-item:nth-child(9) { animation-delay: 400ms; }
+.stagger-item:nth-child(10) { animation-delay: 450ms; }
+.stagger-item:nth-child(n+11) { animation-delay: 500ms; }
+
+/* ─── Pulse Glow (live indicator) ────────────────────────────────────────── */
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+  50% { box-shadow: 0 0 8px 2px currentColor; opacity: 0.8; }
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2s ease-in-out infinite;
+}
+
+/* ─── Border Glow (hover/focus enhancement) ──────────────────────────────── */
+@keyframes borderGlowPulse {
+  0%, 100% { --border-glow: 0; }
+  50% { --border-glow: 1; }
+}
+
+.animate-border-glow-pulse {
+  animation: borderGlowPulse 2s ease-in-out infinite;
+  border-color: color-mix(in srgb, var(--color-gold, #d4af37) calc(15% + var(--border-glow) * 15%), transparent);
+}
+
+/* ─── Smooth Number Transition ───────────────────────────────────────────── */
+@keyframes numberSlide {
+  from { transform: translateY(-100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.animate-number-slide {
+  display: inline-block;
+  animation: numberSlide 300ms cubic-bezier(0.23, 1, 0.32, 1);
+}

@@ -1,0 +1,45 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TAILWIND CSS v4 — CUSTOM UTILITIES
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Signal direction context ───────────────────────────────────────────── */
+[data-direction="bull"] { --signal-accent: var(--color-bull); }
+[data-direction="bear"] { --signal-accent: var(--color-bear); }
+
+.signal-card { border-left: 2px solid var(--signal-accent, var(--color-gold)); }
+
+/* ─── Tabular numbers for financial data ─────────────────────────────────── */
+.tabular-nums { font-feature-settings: 'tnum' 1; }
+
+/* ─── Glass variants ─────────────────────────────────────────────────────── */
+.glass-default {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+}
+
+.glass-subtle {
+  background: var(--surface-3);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+}
+
+.glass-elevated {
+  background: rgba(11, 28, 21, 0.92);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--border-default);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+}
+
+/* ─── Financial colors ───────────────────────────────────────────────────── */
+.text-bull { color: var(--color-bull); }
+.text-bear { color: var(--color-bear); }
+.bg-bull { background-color: var(--color-bull); }
+.bg-bear { background-color: var(--color-bear); }
+.border-bull { border-color: var(--color-bull); }
+.border-bear { border-color: var(--color-bear); }
+
+/* ─── Chart-specific utilities ───────────────────────────────────────────── */
+.chart-grid { color: var(--color-chart-grid); }
+.chart-crosshair { color: var(--color-chart-crosshair); }
+.chart-volume { color: var(--color-chart-volume); }

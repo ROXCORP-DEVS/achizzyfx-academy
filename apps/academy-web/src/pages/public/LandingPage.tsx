@@ -1,14 +1,12 @@
-import { useEffect, useState, useRef } from 'react'
-import { Shield, GraduationCap, BookOpen, Trophy, Users, ArrowRight, ExternalLink, CheckCircle2, Zap, BarChart3, Target, Play, Star } from 'lucide-react'
+import { useRef } from 'react'
+import { Shield, GraduationCap, BookOpen, Trophy, Users, ArrowRight, ExternalLink, CheckCircle2, Zap, BarChart3, Target, Star } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
-
-const STATS = [
-  { value: '2,400+', label: 'Active Traders' },
-  { value: '94%', label: 'Discipline Score Avg' },
-  { value: '7', label: 'Interactive Block Types' },
-  { value: '4', label: 'Phase Progression' },
-]
+import { KnowledgeCanvas } from '@/components/shared/KnowledgeCanvas'
+import { AmbientBackground } from '@/components/shared/AmbientBackground'
+import { FeatureShowcase } from '@/components/public/FeatureShowcase'
+import { TestimonialCarousel } from '@/components/public/TestimonialCarousel'
+import { StatsCounter } from '@/components/public/StatsCounter'
 
 const FEATURES = [
   { icon: Target, title: 'Risk-First Curriculum', desc: 'Master 0.01 micro lot sizing before risking live capital. Built for $20–$200 accounts.' },
@@ -34,44 +32,6 @@ const TICKER_ITEMS = [
   { pair: 'BTCUSD', change: '+2.15%', up: true },
 ]
 
-function AnimatedCounter({ value }: { value: string }) {
-  const [display, setDisplay] = useState('0')
-  const ref = useRef<HTMLSpanElement>(null)
-  const hasAnimated = useRef(false)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !hasAnimated.current) {
-        hasAnimated.current = true
-        const numericPart = value.replace(/[^0-9.]/g, '')
-        const suffix = value.replace(/[0-9.]/g, '')
-        const target = parseFloat(numericPart)
-        if (isNaN(target)) { setDisplay(value); return }
-
-        const duration = 1200
-        const start = performance.now()
-        const step = (now: number) => {
-          const progress = Math.min((now - start) / duration, 1)
-          const eased = 1 - Math.pow(1 - progress, 3)
-          const current = Math.round(target * eased)
-          setDisplay(current.toLocaleString() + suffix)
-          if (progress < 1) requestAnimationFrame(step)
-          else setDisplay(value)
-        }
-        requestAnimationFrame(step)
-      }
-    }, { threshold: 0.5 })
-
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [value])
-
-  return <span ref={ref}>{display}</span>
-}
-
 export function LandingPage() {
   const sectionRef = useScrollReveal()
 
@@ -79,12 +39,16 @@ export function LandingPage() {
     <div ref={sectionRef}>
       {/* ═══ HERO ═══════════════════════════════════════════════════════════ */}
       <section className="relative overflow-hidden px-6 py-24 md:py-36 lg:py-44">
+        {/* Knowledge network canvas */}
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+          <KnowledgeCanvas />
+        </div>
+
         {/* Animated grid background */}
         <div className="absolute inset-0 bg-grid bg-grid-mask pointer-events-none" aria-hidden="true" />
 
         {/* Ambient glow orbs */}
-        <div className="absolute rounded-full pointer-events-none" style={{ width: '50vw', height: '50vw', maxWidth: 640, maxHeight: 640, top: '-20%', left: '-10%', background: 'radial-gradient(circle, rgba(212, 175, 55, 0.10) 0%, rgba(212, 175, 55, 0) 70%)', filter: 'blur(100px)', animation: 'orbBreathe 11s ease-in-out infinite' }} aria-hidden="true" />
-        <div className="absolute rounded-full pointer-events-none" style={{ width: '45vw', height: '45vw', maxWidth: 580, maxHeight: 580, bottom: '-15%', right: '-8%', background: 'radial-gradient(circle, rgba(24, 183, 107, 0.08) 0%, rgba(24, 183, 107, 0) 70%)', filter: 'blur(100px)', animation: 'orbBreathe 13s ease-in-out infinite reverse' }} aria-hidden="true" />
+        <AmbientBackground variant="landing" />
 
         {/* Specular sweep overlay */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
@@ -157,18 +121,7 @@ export function LandingPage() {
       </div>
 
       {/* ═══ STATS ══════════════════════════════════════════════════════════ */}
-      <section className="border-b border-[#d4af37]/10 bg-[#0B1C15]/30">
-        <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-4 px-6 py-10 md:grid-cols-4">
-          {STATS.map((s) => (
-            <div key={s.label} className="reveal-up text-center group">
-              <div className="text-2xl font-extrabold text-[#D4AF37] md:text-3xl transition-transform group-hover:scale-105">
-                <AnimatedCounter value={s.value} />
-              </div>
-              <div className="mt-1.5 text-xs font-mono text-[#93A29B] tracking-wider">{s.label}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <StatsCounter />
 
       {/* ═══ FEATURES ═══════════════════════════════════════════════════════ */}
       <section className="px-6 py-24 md:py-32 relative">
@@ -206,6 +159,9 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* ═══ FEATURE SHOWCASE ═══════════════════════════════════════════════ */}
+      <FeatureShowcase />
+
       {/* ═══ HOW IT WORKS ═══════════════════════════════════════════════════ */}
       <section className="border-y border-[#d4af37]/10 bg-[#0B1C15]/30 px-6 py-24 md:py-32">
         <div className="mx-auto max-w-[1200px]">
@@ -237,6 +193,9 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* ═══ TESTIMONIALS ═══════════════════════════════════════════════════ */}
+      <TestimonialCarousel />
 
       {/* ═══ PRICING ════════════════════════════════════════════════════════ */}
       <section className="px-6 py-24 md:py-32 relative">

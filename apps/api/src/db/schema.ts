@@ -9,7 +9,8 @@ import {
   timestamp,
   jsonb,
   date,
-  primaryKey
+  primaryKey,
+  bigint
 } from "drizzle-orm/pg-core";
 
 // --- Domain A: Identity, Devices & Entitlements ---
@@ -22,6 +23,11 @@ export const users = pgTable("users", {
   role: varchar("role", { length: 20 }).notNull().default("STUDENT"), // 'STUDENT' | 'INSTRUCTOR' | 'ADMIN'
   telegramChatId: varchar("telegram_chat_id", { length: 100 }),
   telegramUsername: varchar("telegram_username", { length: 100 }),
+  telegramUserId: bigint("telegram_user_id", { mode: "number" }),
+  passwordHash: text("password_hash"),
+  emailVerifiedAt: timestamp("email_verified_at", { mode: "date", withTimezone: true }),
+  telegramLinked: boolean("telegram_linked").notNull().default(false),
+  telegramLinkedAt: timestamp("telegram_linked_at", { mode: "date", withTimezone: true }),
   exnessEmail: varchar("exness_email", { length: 255 }),
   exnessClientUid: varchar("exness_client_uid", { length: 100 }),
   ibVerified: boolean("ib_verified").notNull().default(false),
@@ -30,6 +36,17 @@ export const users = pgTable("users", {
   tier: varchar("tier", { length: 30 }).notNull().default("FREE_FOUNDATION"), // 'FREE_FOUNDATION' | 'IB_PRO' | 'ELITE_DESK'
   riskDisclaimerAcceptedAt: timestamp("risk_disclaimer_accepted_at", { mode: "date" }),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow()
+});
+
+export const emailOtps = pgTable("email_otps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  email: varchar("email", { length: 255 }).notNull(),
+  codeHash: varchar("code_hash", { length: 255 }).notNull(),
+  purpose: varchar("purpose", { length: 30 }).notNull(), // 'REGISTER' | 'RESET_PASSWORD' | 'VERIFY_EMAIL' | 'LINK_TELEGRAM'
+  expiresAt: timestamp("expires_at", { mode: "date", withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { mode: "date", withTimezone: true }),
+  createdAt: timestamp("created_at", { mode: "date", withTimezone: true }).notNull().defaultNow()
 });
 
 export const userDevices = pgTable("user_devices", {

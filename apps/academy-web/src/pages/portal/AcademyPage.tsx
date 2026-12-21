@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { api } from '@/lib/api'
-import { BookOpen, CheckCircle2, Loader2, Play, Lock } from 'lucide-react'
+import { BookOpen, CheckCircle2, Loader2, Play } from 'lucide-react'
+import { GlassCard } from '@/components/shared/GlassCard'
 
 type Category = {
   id: number
@@ -69,32 +70,34 @@ export function AcademyPage() {
   }
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="space-y-6 md:space-y-8">
       <div>
-        <h1 className="text-xl md:text-2xl font-bold text-white">Academy</h1>
-        <p className="text-sm text-[#93A29B] mt-1">Structured courses, interactive drills, and progress tracking.</p>
+        <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Academy</h1>
+        <p className="text-base text-[var(--text-secondary)] mt-1.5 leading-relaxed">Structured courses, interactive drills, and progress tracking.</p>
       </div>
 
       {/* Progress */}
-      <div className="rounded-xl border border-[#d4af37]/10 bg-[#0B1C15]/60 p-4 md:p-5">
+      <GlassCard>
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium text-white">Overall Progress</span>
-          <span className="text-xs text-[#93A29B]">{completedCount} / {lessons.length} lessons</span>
+          <span className="text-xs text-[var(--text-tertiary)]">{completedCount} / {lessons.length} lessons</span>
         </div>
-        <div className="h-2 rounded-full bg-[#d4af37]/10 overflow-hidden">
+        <div className="h-2 rounded-full bg-[var(--border-subtle)] overflow-hidden">
           <div
             className="h-full rounded-full transition-all"
             style={{ width: `${progress}%`, background: 'linear-gradient(90deg, #d4af37, #f0d98c)' }}
           />
         </div>
-      </div>
+      </GlassCard>
 
       {/* Categories */}
       <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
         <button
           onClick={() => setActiveCategory(null)}
           className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors min-h-[40px] ${
-            activeCategory === null ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30' : 'text-[#93A29B] border border-[#d4af37]/10 hover:text-white'
+            activeCategory === null
+              ? 'bg-[#d4af37]/15 text-[#d4af37] border border-[var(--border-strong)]'
+              : 'text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-white hover:border-[var(--border-default)]'
           }`}
         >
           All
@@ -104,7 +107,9 @@ export function AcademyPage() {
             key={cat.id}
             onClick={() => setActiveCategory(cat.id)}
             className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors min-h-[40px] ${
-              activeCategory === cat.id ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30' : 'text-[#93A29B] border border-[#d4af37]/10 hover:text-white'
+              activeCategory === cat.id
+                ? 'bg-[#d4af37]/15 text-[#d4af37] border border-[var(--border-strong)]'
+                : 'text-[var(--text-tertiary)] border border-[var(--border-subtle)] hover:text-white hover:border-[var(--border-default)]'
             }`}
           >
             {cat.name}
@@ -113,14 +118,14 @@ export function AcademyPage() {
       </div>
 
       {/* Lessons */}
-      <div className="rounded-xl border border-[#d4af37]/10 bg-[#0B1C15]/60 backdrop-blur-sm">
+      <GlassCard className="overflow-hidden" padding="none">
         {filteredLessons.length === 0 ? (
           <div className="px-5 py-16 text-center">
             <BookOpen className="h-10 w-10 text-slate-600 mx-auto mb-3" />
-            <p className="text-sm text-[#93A29B]">No lessons available yet.</p>
+            <p className="text-sm text-[var(--text-tertiary)]">No lessons available yet.</p>
           </div>
         ) : (
-          <div className="divide-y divide-[#d4af37]/5">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {filteredLessons.map((lesson) => (
               <div key={lesson.id} className="flex items-center gap-3 px-4 py-3.5">
                 <div className={`flex h-10 w-10 items-center justify-center rounded-lg shrink-0 ${
@@ -129,10 +134,10 @@ export function AcademyPage() {
                   {lesson.completed ? <CheckCircle2 className="h-5 w-5" /> : <Play className="h-4 w-4" />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium ${lesson.completed ? 'text-[#93A29B] line-through' : 'text-white'}`}>
+                  <p className={`text-sm font-medium ${lesson.completed ? 'text-[var(--text-tertiary)] line-through' : 'text-white'}`}>
                     {lesson.title}
                   </p>
-                  <p className="text-xs text-[#93A29B] mt-0.5">{lesson.estimated_minutes} min</p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">{lesson.estimated_minutes} min</p>
                 </div>
                 {!lesson.completed && (
                   <button
@@ -147,7 +152,7 @@ export function AcademyPage() {
             ))}
           </div>
         )}
-      </div>
+      </GlassCard>
     </div>
   )
 }

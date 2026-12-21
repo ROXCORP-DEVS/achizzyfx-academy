@@ -7,16 +7,23 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+function getAuthHeaders(explicitToken?: string): Record<string, string> {
+  const token = explicitToken || (() => {
+    try { return localStorage.getItem('achizzyfx_academy_token') } catch { return null }
+  })()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+async function request<T>(path: string, options: RequestInit = {}, explicitToken?: string): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...getAuthHeaders(explicitToken),
     ...((options.headers as Record<string, string>) || {}),
   }
 
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
-    credentials: 'include',
   })
 
   if (res.status === 204) return undefined as T
@@ -29,18 +36,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  get: <T>(path: string, params?: Record<string, string | undefined>) => {
+  get: <T>(path: string, params?: Record<string, string | undefined>, token?: string) => {
     const url = new URL(`${API_BASE}${path}`, window.location.origin)
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined) url.searchParams.set(key, value)
       })
     }
-    return request<T>(url.pathname + url.search)
+    return request<T>(url.pathname + url.search, {}, token)
   },
 
-  post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
+  post: <T>(path: string, body?: unknown, token?: string) =>
+    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }, token),
 
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),

@@ -1,25 +1,29 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, lazy, Suspense } from 'react'
 import { useAuth } from '@/lib/auth'
+import { Toaster } from '@/components/ui/toaster'
+import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { PortalLayout } from '@/components/layout/PortalLayout'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { PublicLayout } from '@/components/layout/PublicLayout'
-import { LandingPage } from '@/pages/public/LandingPage'
-import { LoginPage } from '@/pages/public/LoginPage'
-import { PricingPage } from '@/pages/public/PricingPage'
-import { CoursesPage } from '@/pages/public/CoursesPage'
-import { DeskDashboard } from '@/pages/portal/DeskDashboard'
-import { SignalsPage } from '@/pages/portal/SignalsPage'
-import { AutoTradePage } from '@/pages/portal/AutoTradePage'
-import { BillingPage } from '@/pages/portal/BillingPage'
-import { JournalPage } from '@/pages/portal/JournalPage'
-import { AcademyPage } from '@/pages/portal/AcademyPage'
-import { AccountPage } from '@/pages/portal/AccountPage'
-import { AdminOverview } from '@/pages/admin/AdminOverview'
-import { AdminCourses } from '@/pages/admin/AdminCourses'
-import { AdminStudents } from '@/pages/admin/AdminStudents'
-import { AdminGates } from '@/pages/admin/AdminGates'
-import { AdminAnalytics } from '@/pages/admin/AdminAnalytics'
+
+// Lazy load portal pages for code splitting
+const LandingPage = lazy(() => import('@/pages/public/LandingPage').then(m => ({ default: m.LandingPage })))
+const LoginPage = lazy(() => import('@/pages/public/LoginPage').then(m => ({ default: m.LoginPage })))
+const PricingPage = lazy(() => import('@/pages/public/PricingPage').then(m => ({ default: m.PricingPage })))
+const CoursesPage = lazy(() => import('@/pages/public/CoursesPage').then(m => ({ default: m.CoursesPage })))
+const DeskDashboard = lazy(() => import('@/pages/portal/DeskDashboard').then(m => ({ default: m.DeskDashboard })))
+const SignalsPage = lazy(() => import('@/pages/portal/SignalsPage').then(m => ({ default: m.SignalsPage })))
+const AutoTradePage = lazy(() => import('@/pages/portal/AutoTradePage').then(m => ({ default: m.AutoTradePage })))
+const BillingPage = lazy(() => import('@/pages/portal/BillingPage').then(m => ({ default: m.BillingPage })))
+const JournalPage = lazy(() => import('@/pages/portal/JournalPage').then(m => ({ default: m.JournalPage })))
+const AcademyPage = lazy(() => import('@/pages/portal/AcademyPage').then(m => ({ default: m.AcademyPage })))
+const AccountPage = lazy(() => import('@/pages/portal/AccountPage').then(m => ({ default: m.AccountPage })))
+const AdminOverview = lazy(() => import('@/pages/admin/AdminOverview').then(m => ({ default: m.AdminOverview })))
+const AdminCourses = lazy(() => import('@/pages/admin/AdminCourses').then(m => ({ default: m.AdminCourses })))
+const AdminStudents = lazy(() => import('@/pages/admin/AdminStudents').then(m => ({ default: m.AdminStudents })))
+const AdminGates = lazy(() => import('@/pages/admin/AdminGates').then(m => ({ default: m.AdminGates })))
+const AdminAnalytics = lazy(() => import('@/pages/admin/AdminAnalytics').then(m => ({ default: m.AdminAnalytics })))
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
@@ -57,38 +61,43 @@ export function App() {
   useEffect(() => { hydrate() }, [])
 
   return (
-    <Routes>
-      {/* Public pages */}
-      <Route element={<PublicLayout />}>
-        <Route index element={<LandingPage />} />
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/courses" element={<CoursesPage />} />
-      </Route>
+    <ErrorBoundary>
+      <Suspense fallback={<LoadingScreen />}>
+        <Routes>
+        {/* Public pages */}
+        <Route element={<PublicLayout />}>
+          <Route index element={<LandingPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/courses" element={<CoursesPage />} />
+        </Route>
 
-      {/* Auth */}
-      <Route path="/login" element={<LoginPage />} />
+        {/* Auth */}
+        <Route path="/login" element={<LoginPage />} />
 
-      {/* Member Portal */}
-      <Route element={<ProtectedRoute><PortalLayout /></ProtectedRoute>}>
-        <Route path="/portal" element={<DeskDashboard />} />
-        <Route path="/portal/signals" element={<SignalsPage />} />
-        <Route path="/portal/autotrade" element={<AutoTradePage />} />
-        <Route path="/portal/billing" element={<BillingPage />} />
-        <Route path="/portal/journal" element={<JournalPage />} />
-        <Route path="/portal/academy" element={<AcademyPage />} />
-        <Route path="/portal/account" element={<AccountPage />} />
-      </Route>
+        {/* Member Portal */}
+        <Route element={<ProtectedRoute><PortalLayout /></ProtectedRoute>}>
+          <Route path="/portal" element={<DeskDashboard />} />
+          <Route path="/portal/signals" element={<SignalsPage />} />
+          <Route path="/portal/autotrade" element={<AutoTradePage />} />
+          <Route path="/portal/billing" element={<BillingPage />} />
+          <Route path="/portal/journal" element={<JournalPage />} />
+          <Route path="/portal/academy" element={<AcademyPage />} />
+          <Route path="/portal/account" element={<AccountPage />} />
+        </Route>
 
-      {/* Admin Portal */}
-      <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
-        <Route path="/admin" element={<AdminOverview />} />
-        <Route path="/admin/courses" element={<AdminCourses />} />
-        <Route path="/admin/students" element={<AdminStudents />} />
-        <Route path="/admin/gates" element={<AdminGates />} />
-        <Route path="/admin/analytics" element={<AdminAnalytics />} />
-      </Route>
+        {/* Admin Portal */}
+        <Route element={<AdminRoute><AdminLayout /></AdminRoute>}>
+          <Route path="/admin" element={<AdminOverview />} />
+          <Route path="/admin/courses" element={<AdminCourses />} />
+          <Route path="/admin/students" element={<AdminStudents />} />
+          <Route path="/admin/gates" element={<AdminGates />} />
+          <Route path="/admin/analytics" element={<AdminAnalytics />} />
+        </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+      <Toaster />
+    </ErrorBoundary>
   )
 }

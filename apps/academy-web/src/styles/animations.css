@@ -134,6 +134,23 @@
   50% { opacity: 0.07; }
 }
 
+/* ─── Financial: Tick flash (price change indicator) ─────────────────────── */
+@keyframes tickFlashUp {
+  0% { background-color: rgba(24, 183, 107, 0.3); }
+  100% { background-color: transparent; }
+}
+
+@keyframes tickFlashDown {
+  0% { background-color: rgba(220, 38, 38, 0.3); }
+  100% { background-color: transparent; }
+}
+
+/* ─── Financial: Stagger list items ──────────────────────────────────────── */
+@keyframes staggerIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    UTILITY CLASSES
    ═══════════════════════════════════════════════════════════════════════════ */

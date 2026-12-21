@@ -6,7 +6,10 @@ import { eq } from "drizzle-orm";
 export async function integrationRoutes(fastify: FastifyInstance) {
   // POST /api/v1/webhooks/paystack — Verified Paystack Webhook
   fastify.post("/api/v1/webhooks/paystack", async (request, reply) => {
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY || "sk_test_achizzyfx_paystack_secret";
+    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+    if (!paystackSecret) {
+      return reply.status(500).send({ error: "Paystack not configured" });
+    }
     const signature = request.headers["x-paystack-signature"] as string;
 
     const hash = crypto.createHmac("sha512", paystackSecret)

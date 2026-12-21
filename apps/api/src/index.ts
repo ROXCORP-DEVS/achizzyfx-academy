@@ -35,8 +35,12 @@ server.addHook("onResponse", async (request, reply) => {
 });
 
 // Register JWT
+const jwtSecret = process.env.JWT_SECRET
+if (!jwtSecret && process.env.NODE_ENV === "production") {
+  throw new Error("JWT_SECRET is required in production — refusing to start with hardcoded fallback")
+}
 server.register(jwt, {
-  secret: process.env.JWT_SECRET || "achizzyfx_dev_jwt_secret_key_2026"
+  secret: jwtSecret || "achizzyfx_dev_jwt_secret_key_2026"
 });
 
 // Decorate request with authenticateJwt helper
@@ -60,7 +64,7 @@ await server.register(helmet, {
       scriptSrc: ["'self'", "'unsafe-inline'", "https://telegram.org"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:", "https:", "https://t.me"],
-      connectSrc: ["'self'", "https://achizzyfx-api-production.up.railway.app"],
+      connectSrc: ["'self'", "https://achizzyfx.com"],
       frameSrc: ["'self'", "https://telegram.org"]
     }
   },

@@ -1,0 +1,52 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   CSS @property — Animatable custom properties
+   These enable smooth CSS transitions on values that normally can't interpolate.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@property --glass-opacity {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0.6;
+}
+
+@property --glow-intensity {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+@property --shimmer-position {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: -100%;
+}
+
+@property --border-glow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --scale-factor {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --rotate-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --slide-offset {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: -100%;
+}
+
+@property --counter-value {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}

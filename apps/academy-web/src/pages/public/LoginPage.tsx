@@ -1,5 +1,5 @@
-import { useState, useRef, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
 import { api } from '@/lib/api'
 import { Shield, GraduationCap, ArrowRight, Loader2, KeyRound, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
@@ -8,7 +8,8 @@ type AuthMode = 'main' | 'email-signin' | 'email-register' | 'email-verify' | 'e
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const { setAuth } = useAuth()
+  const [searchParams] = useSearchParams()
+  const { setAuth, setCookieAuth } = useAuth()
 
   const [mode, setMode] = useState<AuthMode>('main')
   const [isLogin, setIsLogin] = useState(false)
@@ -39,6 +40,32 @@ export function LoginPage() {
     })
   }, [])
 
+  // Handle OIDC callback - detect ?oidc=success and fetch user data from cookie session
+  useEffect(() => {
+    const oidcSuccess = searchParams.get('oidc') === 'success'
+    const oidcError = searchParams.get('error')
+    
+    if (oidcError) {
+      setError(`Authentication failed: ${oidcError}`)
+      setMode('main')
+      return
+    }
+    
+    if (oidcSuccess) {
+      setIsLogin(true)
+      api.get<any>('/me')
+        .then((data) => {
+          const user = { ...data.user, access_tier: data.access_tier, entitlements: data.entitlements, trial: data.trial }
+          setCookieAuth(user)
+          navigate('/portal', { replace: true })
+        })
+        .catch((err) => {
+          setError('Failed to complete sign in. Please try again.')
+          setIsLogin(false)
+        })
+    }
+  }, [searchParams, navigate, setAuth])
+
   const handleOidcLogin = () => {
     window.location.href = '/api/auth/telegram-oidc/authorize'
   }
@@ -51,7 +78,7 @@ export function LoginPage() {
 
     setIsLogin(true)
     try {
-      await api.post('/v1/auth/register', { email, password, fullName, telegramUsername: telegramUsername || undefined })
+      await api.post('/auth/register', { email, password, fullName, telegramUsername: telegramUsername || undefined })
       setMode('email-verify')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed')
@@ -65,7 +92,7 @@ export function LoginPage() {
     setError('')
     setIsLogin(true)
     try {
-      const res = await api.post<{ token: string; user: any }>('/v1/auth/login', { email, password })
+      const res = await api.post<{ token: string; user: any }>('/auth/login', { email, password })
       setAuth(res.token, res.user)
       navigate('/portal')
     } catch (err) {
@@ -82,7 +109,7 @@ export function LoginPage() {
 
     setIsLogin(true)
     try {
-      const res = await api.post<{ token: string; user: any }>('/v1/auth/verify-email', { email, code: otpCode })
+      const res = await api.post<{ token: string; user: any }>('/auth/verify-email', { email, code: otpCode })
       setAuth(res.token, res.user)
       navigate('/portal')
     } catch (err) {
@@ -97,7 +124,7 @@ export function LoginPage() {
     setError('')
     setIsLogin(true)
     try {
-      await api.post('/v1/auth/forgot-password', { email })
+      await api.post('/auth/forgot-password', { email })
       setMode('email-reset')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed')
@@ -114,7 +141,7 @@ export function LoginPage() {
 
     setIsLogin(true)
     try {
-      await api.post('/v1/auth/reset-password', { email, code: resetCode, newPassword })
+      await api.post('/auth/reset-password', { email, code: resetCode, newPassword })
       setMode('email-signin')
       setPassword(newPassword)
       setError('')

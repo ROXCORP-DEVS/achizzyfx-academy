@@ -116,21 +116,39 @@ svg {
   color: transparent;
 }
 
-/* ─── Glass card base ────────────────────────────────────────────────────── */
+/* ─── Glass card system ──────────────────────────────────────────────────── */
 .glass-card {
-  background: rgba(11, 28, 21, 0.85);
-  border: 1px solid rgba(212, 175, 55, 0.10);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--glass-shadow);
 }
 
 .glass-card-hover {
-  transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-base);
+  transition: transform var(--duration-normal), box-shadow var(--duration-normal), border-color var(--duration-normal);
 }
 .glass-card-hover:hover {
-  transform: translateY(-4px);
-  border-color: rgba(212, 175, 55, 0.30);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+  transform: translateY(-2px);
+  border-color: var(--border-default);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+/* Elevated glass — for modals, dropdowns, popovers */
+.glass-elevated {
+  background: rgba(11, 28, 21, 0.92);
+  border: 1px solid var(--border-default);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+}
+
+/* Subtle glass — for nested cards, info boxes */
+.glass-subtle {
+  background: var(--surface-3);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 /* ─── Gold button base ───────────────────────────────────────────────────── */
@@ -205,3 +223,19 @@ svg {
 .nav-link.active {
   color: var(--gold);
 }
+
+/* ─── Performance: CSS containment ───────────────────────────────────────── */
+.signal-card { contain: layout style; }
+.glass-card { contain: layout style paint; }
+.sidebar { contain: layout; }
+.chart-container { contain: layout style paint size; }
+
+/* ─── Performance: Content visibility for off-screen sections ────────────── */
+.portal-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+/* ─── Performance: Will-change hints ─────────────────────────────────────── */
+.will-change-transform { will-change: transform; }
+.will-change-opacity { will-change: opacity; }

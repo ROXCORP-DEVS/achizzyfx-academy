@@ -1,4 +1,8 @@
 @import 'tailwindcss';
 @import './styles/tokens.css';
+@import './styles/properties.css';
 @import './styles/animations.css';
+@import './styles/micro-interactions.css';
+@import './styles/view-transitions.css';
+@import './styles/utilities.css';
 @import './styles/base.css';

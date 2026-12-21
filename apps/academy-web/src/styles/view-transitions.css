@@ -1,0 +1,63 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   VIEW TRANSITIONS — Page-to-page transition animations
+   Uses the View Transitions API (Chrome 111+, Edge 111+)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Default page transition ────────────────────────────────────────────── */
+::view-transition-old(root) {
+  animation: viewFadeOut 200ms ease-in forwards;
+}
+
+::view-transition-new(root) {
+  animation: viewFadeIn 250ms ease-out forwards;
+}
+
+@keyframes viewFadeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.98); }
+}
+
+@keyframes viewFadeIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ─── Portal page transitions (slide left for forward nav) ───────────────── */
+::view-transition-old(portal-content) {
+  animation: portalSlideOutLeft 200ms ease-in forwards;
+}
+
+::view-transition-new(portal-content) {
+  animation: portalSlideInRight 250ms ease-out forwards;
+}
+
+@keyframes portalSlideOutLeft {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-20px); }
+}
+
+@keyframes portalSlideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* ─── Named view transitions for specific elements ───────────────────────── */
+.signal-card {
+  view-transition-name: signal-card;
+}
+
+.sidebar-nav {
+  view-transition-name: sidebar;
+}
+
+/* ─── Reduced motion preference ──────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  ::view-transition-old(portal-content),
+  ::view-transition-new(portal-content) {
+    animation: none;
+  }
+}
