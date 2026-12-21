@@ -1,0 +1,6 @@
+{
+  "name": "AchizzyFX Academy",
+  "description": "Disciplined 4-phase progression-gated Forex, Gold, and Indices trader training ecosystem with risk calculator, trade journal, candlestick bar replay drill, live desk, and mentor grading portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

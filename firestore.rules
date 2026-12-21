@@ -1,0 +1,400 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         request.auth.token.email == 'UmarG761@gmail.com' &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'email', 'viewRole', 'tierName', 'locale',
+               'preferredSession', 'experienceLevel', 'riskAckAccepted',
+               'currentPhase', 'unlockedPhases', 'completedLessonIds', 'quizScores',
+               'maxRiskRulePercent', 'seeded', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'email', 'viewRole', 'tierName', 'locale',
+               'preferredSession', 'experienceLevel', 'riskAckAccepted',
+               'currentPhase', 'unlockedPhases', 'completedLessonIds', 'quizScores',
+               'maxRiskRulePercent', 'seeded', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.viewRole in ['free_student', 'pro_member', 'mentor_admin'] &&
+             data.tierName in ['Foundation', 'Pro Academy', 'Executive Cohort'] &&
+             data.locale in ['EN', 'HA'] &&
+             data.preferredSession in ['Asian', 'London', 'New York'] &&
+             data.experienceLevel in ['Beginner', 'Intermediate', 'Advanced'] &&
+             data.riskAckAccepted is bool &&
+             data.currentPhase is int && data.currentPhase >= 1 && data.currentPhase <= 4 &&
+             data.unlockedPhases is list && data.unlockedPhases.size() >= 1 && data.unlockedPhases.size() <= 4 &&
+             data.unlockedPhases[0] is int &&
+             data.completedLessonIds is list && data.completedLessonIds.size() <= 100 &&
+             (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
+             data.quizScores is map && data.quizScores.size() <= 100 &&
+             data.maxRiskRulePercent is number && data.maxRiskRulePercent >= 0.1 && data.maxRiskRulePercent <= 5.0 &&
+             data.seeded is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTradeEntry(data) {
+      return data.keys().hasAll([
+               'date', 'pair', 'direction', 'session', 'entryPrice', 'stopLoss',
+               'takeProfit', 'riskPercent', 'actualR', 'pnlUsd', 'outcome',
+               'setupTag', 'followedPlan', 'emotion', 'preNote', 'postNote',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'date', 'pair', 'direction', 'session', 'entryPrice', 'stopLoss',
+               'takeProfit', 'riskPercent', 'actualR', 'pnlUsd', 'outcome',
+               'setupTag', 'followedPlan', 'emotion', 'preNote', 'postNote',
+               'chartUri', 'createdAt', 'updatedAt'
+             ]) &&
+             data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+             data.pair is string && data.pair.size() >= 3 && data.pair.size() <= 20 &&
+             data.direction in ['Long', 'Short'] &&
+             data.session in ['Asian', 'London', 'New York'] &&
+             data.entryPrice is number && data.entryPrice >= 0 &&
+             data.stopLoss is number && data.stopLoss >= 0 &&
+             data.takeProfit is number && data.takeProfit >= 0 &&
+             data.riskPercent is number && data.riskPercent >= 0.05 && data.riskPercent <= 10.0 &&
+             data.actualR is number && data.actualR >= -10.0 && data.actualR <= 30.0 &&
+             data.pnlUsd is number && data.pnlUsd >= -1000000 && data.pnlUsd <= 1000000 &&
+             data.outcome in ['Win', 'Loss', 'BE'] &&
+             data.setupTag is string && data.setupTag.size() >= 1 && data.setupTag.size() <= 60 &&
+             data.followedPlan is bool &&
+             data.emotion in ['Calm', 'FOMO', 'Revenge', 'Hesitant'] &&
+             data.preNote is string && data.preNote.size() <= 500 &&
+             data.postNote is string && data.postNote.size() <= 500 &&
+             (!('chartUri' in data) || data.chartUri == null || (data.chartUri is string && data.chartUri.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLessonNote(data) {
+      return data.keys().hasAll(['lessonId', 'timestampLabel', 'body', 'createdAt']) &&
+             data.keys().hasOnly(['lessonId', 'timestampLabel', 'body', 'createdAt']) &&
+             data.lessonId is string && data.lessonId.size() >= 1 && data.lessonId.size() <= 64 &&
+             data.timestampLabel is string && data.timestampLabel.size() >= 1 && data.timestampLabel.size() <= 20 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGateSubmission(data) {
+      return data.keys().hasAll([
+               'studentName', 'phaseNumber', 'pair', 'timeframe', 'bias',
+               'invalidationNote', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'studentName', 'phaseNumber', 'pair', 'timeframe', 'bias',
+               'invalidationNote', 'chartUri', 'demoAccountRef', 'demoServer',
+               'demoBroker', 'status', 'mentorFeedback', 'createdAt', 'updatedAt'
+             ]) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.phaseNumber is int && data.phaseNumber >= 1 && data.phaseNumber <= 4 &&
+             data.pair is string && data.pair.size() >= 3 && data.pair.size() <= 20 &&
+             data.timeframe is string && data.timeframe.size() >= 1 && data.timeframe.size() <= 30 &&
+             data.bias in ['Bullish', 'Bearish', 'Neutral'] &&
+             data.invalidationNote is string && data.invalidationNote.size() >= 3 && data.invalidationNote.size() <= 800 &&
+             (!('chartUri' in data) || data.chartUri == null || (data.chartUri is string && data.chartUri.size() <= 500)) &&
+             (!('demoAccountRef' in data) || data.demoAccountRef == null || (data.demoAccountRef is string && data.demoAccountRef.size() <= 60)) &&
+             (!('demoServer' in data) || data.demoServer == null || (data.demoServer is string && data.demoServer.size() <= 80)) &&
+             (!('demoBroker' in data) || data.demoBroker == null || (data.demoBroker is string && data.demoBroker.size() <= 80)) &&
+             data.status in ['Pending Review', 'Approved', 'Revision Requested'] &&
+             (!('mentorFeedback' in data) || data.mentorFeedback == null || (data.mentorFeedback is string && data.mentorFeedback.size() <= 800)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomLesson(data) {
+      return data.keys().hasAll(['phaseNumber', 'moduleTitle', 'title', 'durationMinutes', 'summary', 'createdAt']) &&
+             data.keys().hasOnly(['phaseNumber', 'moduleTitle', 'title', 'durationMinutes', 'summary', 'createdAt']) &&
+             data.phaseNumber is int && data.phaseNumber >= 1 && data.phaseNumber <= 4 &&
+             data.moduleTitle is string && data.moduleTitle.size() >= 2 && data.moduleTitle.size() <= 80 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 240 &&
+             data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 1000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLiveSession(data) {
+      return data.keys().hasAll([
+               'title', 'sessionType', 'host', 'pairFocus', 'scheduledLabel',
+               'durationMinutes', 'liveNow', 'hasReplay', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'title', 'sessionType', 'host', 'pairFocus', 'scheduledLabel',
+               'durationMinutes', 'liveNow', 'hasReplay', 'createdAt'
+             ]) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.sessionType in ['Weekly Outlook', 'NY Live Execution', 'Psychology Workshop', 'Journal Audit'] &&
+             data.host is string && data.host.size() >= 2 && data.host.size() <= 60 &&
+             data.pairFocus is string && data.pairFocus.size() >= 2 && data.pairFocus.size() <= 60 &&
+             data.scheduledLabel is string && data.scheduledLabel.size() >= 3 && data.scheduledLabel.size() <= 60 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 240 &&
+             data.liveNow is bool &&
+             data.hasReplay is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['body', 'category', 'createdAt']) &&
+             data.keys().hasOnly(['body', 'category', 'createdAt']) &&
+             data.body is string && data.body.size() >= 3 && data.body.size() <= 500 &&
+             data.category in ['Gate', 'Live', 'Desk'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll([
+               'userId', 'visibility', 'channel', 'authorName', 'authorBadge',
+               'pair', 'timeframe', 'bias', 'invalidation', 'riskPercent',
+               'notes', 'upvotes', 'replies', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'visibility', 'channel', 'authorName', 'authorBadge',
+               'pair', 'timeframe', 'bias', 'invalidation', 'riskPercent',
+               'notes', 'upvotes', 'replies', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.visibility == 'academy' &&
+             data.channel in ['#phase-1-help', '#phase-2-markups', '#xauusd-analysis', '#majors-review', '#psychology-accountability'] &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.authorBadge in ['Mentor Verified', 'Pro Member', 'Foundation'] &&
+             data.pair is string && data.pair.size() >= 3 && data.pair.size() <= 20 &&
+             data.timeframe is string && data.timeframe.size() >= 1 && data.timeframe.size() <= 30 &&
+             data.bias in ['Bullish', 'Bearish'] &&
+             data.invalidation is string && data.invalidation.size() >= 2 && data.invalidation.size() <= 200 &&
+             data.riskPercent is number && data.riskPercent >= 0.1 && data.riskPercent <= 5.0 &&
+             data.notes is string && data.notes.size() >= 3 && data.notes.size() <= 1000 &&
+             data.upvotes is int && data.upvotes >= 0 && data.upvotes <= 100000 &&
+             data.replies is list && data.replies.size() <= 50 &&
+             (data.replies.size() == 0 || data.replies[0] is map) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // 4. Admins Registry (Read-only for self-check; never client-writable)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    // 5. User Profile & Private Subcollections (Strict Multi-Tenant Owner Isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'viewRole', 'tierName', 'locale',
+                             'preferredSession', 'experienceLevel', 'riskAckAccepted',
+                             'currentPhase', 'unlockedPhases', 'completedLessonIds',
+                             'quizScores', 'maxRiskRulePercent', 'seeded', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Trade Journal Entries
+      match /trades/{tradeId} {
+        allow get: if isSignedIn() && isValidId(tradeId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(tradeId) &&
+                         isOwner(userId) &&
+                         isValidTradeEntry(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(tradeId) &&
+                         isValidTradeEntry(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isAdmin() ||
+                           (
+                             isOwner(userId) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'pair', 'direction', 'session', 'entryPrice', 'stopLoss',
+                               'takeProfit', 'riskPercent', 'actualR', 'pnlUsd', 'outcome',
+                               'setupTag', 'followedPlan', 'emotion', 'preNote', 'postNote',
+                               'chartUri', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(tradeId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Personal Timestamped Lesson Notes
+      match /notes/{noteId} {
+        allow get: if isSignedIn() && isValidId(noteId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(noteId) &&
+                         isOwner(userId) &&
+                         isValidLessonNote(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(noteId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Practical Gate Submissions
+      match /gateSubmissions/{submissionId} {
+        allow get: if isSignedIn() && isValidId(submissionId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(submissionId) &&
+                         isOwner(userId) &&
+                         isValidGateSubmission(incoming()) &&
+                         incoming().status == 'Pending Review';
+
+        allow update: if isSignedIn() &&
+                         isValidId(submissionId) &&
+                         isValidGateSubmission(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           isAdmin() ||
+                           (
+                             isOwner(userId) &&
+                             existing().status != 'Approved' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'status', 'mentorFeedback', 'invalidationNote', 'chartUri', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isSignedIn() && isValidId(submissionId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Mentor CMS Custom Lessons
+      match /customLessons/{lessonId} {
+        allow get: if isSignedIn() && isValidId(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(lessonId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidCustomLesson(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(lessonId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Live Desk Sessions & Replays
+      match /liveSessions/{sessionId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidLiveSession(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Desk Broadcasts & Mentor Feedback Feed
+      match /announcements/{announcementId} {
+        allow get: if isSignedIn() && isValidId(announcementId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(announcementId) &&
+                         (isOwner(userId) || isAdmin()) &&
+                         isValidAnnouncement(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(announcementId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 6. Shared Academy Trade Review Threads (Query-Enforced Visibility)
+    match /communityPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().visibility == 'academy' || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'academy' || existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidCommunityPost(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'invalidation', 'updatedAt'])
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'replies', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

@@ -1,0 +1,131 @@
+/* ============================================================
+   ACHIZZYFX ACADEMY — DESIGN TOKENS
+   Mirrors achizzyfx.com design language exactly.
+   ============================================================ */
+
+@theme {
+  --color-ink: #07130D;
+  --color-ink-panel: #0B1C15;
+  --color-ink-raised: #12291F;
+  --color-gold: #D4AF37;
+  --color-gold-soft: #F0D98C;
+  --color-gold-deep: #A07D22;
+  --color-emerald: #18B76B;
+  --color-emerald-soft: #3FE39C;
+  --color-emerald-deep: #0A7746;
+  --color-silver: #CFD9D4;
+  --color-silver-dim: #93A29B;
+  --color-canvas: #F7F6F1;
+  --color-surface: #FFFFFF;
+  --color-text-heading: #0A1912;
+  --color-text-body: #43554C;
+  --color-border: #E4E1D6;
+  --color-border-gold: rgba(212, 175, 55, 0.34);
+  --color-border-dark: rgba(207, 217, 212, 0.14);
+  --color-success: #18B76B;
+  --color-warning: #D4AF37;
+  --color-error: #DC2626;
+  --color-info: #3B82F6;
+  --color-blue: #3B82F6;
+
+  --font-display: 'Sora', 'Inter', 'Noto Sans', system-ui, sans-serif;
+  --font-body: 'Inter', 'Noto Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+  --shadow-gold: 0 8px 24px rgba(212, 175, 55, 0.2);
+}
+
+:root {
+  --ink: #07130D;
+  --ink-panel: #0B1C15;
+  --ink-raised: #12291F;
+  --gold: #D4AF37;
+  --gold-soft: #F0D98C;
+  --gold-deep: #A07D22;
+  --emerald: #18B76B;
+  --emerald-soft: #3FE39C;
+  --emerald-deep: #0A7746;
+  --silver: #CFD9D4;
+  --silver-dim: #93A29B;
+  --canvas: #F7F6F1;
+  --surface: #FFFFFF;
+  --text-heading: #0A1912;
+  --text-body: #43554C;
+
+  --gradient-gold: linear-gradient(135deg, var(--gold-deep), var(--gold) 40%, var(--gold-soft));
+  --gradient-ink: linear-gradient(180deg, var(--ink) 0%, var(--ink-panel) 100%);
+  --gradient-emerald: linear-gradient(135deg, var(--emerald-deep), var(--emerald) 60%, var(--emerald-soft));
+  --focus-ring: 0 0 0 3px rgba(212, 175, 55, 0.32);
+
+  /* Portal semantic tokens */
+  --background: #060d0a;
+  --foreground: #e6ebe8;
+  --card: rgba(11, 28, 21, 0.85);
+  --card-foreground: #e6ebe8;
+  --popover: #0B1C15;
+  --popover-foreground: #e6ebe8;
+  --primary: var(--gold);
+  --primary-foreground: var(--ink);
+  --secondary: var(--ink-raised);
+  --secondary-foreground: var(--silver);
+  --muted: rgba(255, 255, 255, 0.04);
+  --muted-foreground: var(--silver-dim);
+  --accent: rgba(212, 175, 55, 0.12);
+  --accent-foreground: var(--gold-soft);
+  --destructive: #DC2626;
+  --destructive-foreground: #ffffff;
+  --input: rgba(255, 255, 255, 0.06);
+  --ring: var(--gold);
+  --border: rgba(207, 217, 212, 0.10);
+
+  --sidebar: #07130d;
+  --sidebar-foreground: var(--silver);
+  --sidebar-primary: var(--gold);
+  --sidebar-primary-foreground: var(--ink);
+  --sidebar-accent: rgba(212, 175, 55, 0.10);
+  --sidebar-accent-foreground: var(--gold-soft);
+  --sidebar-border: rgba(212, 175, 55, 0.12);
+  --sidebar-ring: var(--gold);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-border: var(--border);
+  --color-navy: var(--ink);
+  --color-navy-light: var(--ink-panel);
+  --color-navy-hover: var(--ink-raised);
+  --color-gold-hover: var(--gold-deep);
+  --color-gold-muted: rgba(212, 175, 55, 0.15);
+  --color-emerald-muted: rgba(24, 183, 107, 0.15);
+  --color-red-muted: rgba(220, 38, 38, 0.15);
+  --color-blue-muted: rgba(59, 130, 246, 0.15);
+  --color-surface-2: var(--ink-raised);
+}

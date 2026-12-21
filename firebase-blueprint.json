@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student profile, onboarding status, bilingual locale, phase progression, and workspace preview role.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "Student display name." },
+        "email": { "type": "string", "format": "email", "description": "Google account email for anti-piracy watermark and certificates." },
+        "viewRole": { "type": "string", "enum": ["free_student", "pro_member", "mentor_admin"], "description": "Active workspace perspective for Role & Tier Switcher." },
+        "tierName": { "type": "string", "enum": ["Foundation", "Pro Academy", "Executive Cohort"], "description": "Active display tier name." },
+        "locale": { "type": "string", "enum": ["EN", "HA"], "description": "Preferred UI language code (English or Hausa)." },
+        "preferredSession": { "type": "string", "enum": ["Asian", "London", "New York"], "description": "Primary trading session." },
+        "experienceLevel": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"], "description": "Self-reported trading experience." },
+        "riskAckAccepted": { "type": "boolean", "description": "Whether mandatory onboarding Risk Disclosure was accepted." },
+        "currentPhase": { "type": "integer", "description": "Active curriculum phase (1 to 4)." },
+        "unlockedPhases": { "type": "array", "description": "Bounded list of unlocked phase numbers (1 to 4)." },
+        "completedLessonIds": { "type": "array", "description": "Bounded list of completed lesson identifiers." },
+        "quizScores": { "type": "object", "description": "Map of lessonId to best quiz percentage (0 to 100)." },
+        "maxRiskRulePercent": { "type": "number", "description": "Maximum risk per trade rule percentage (0.25 to 5.0)." },
+        "seeded": { "type": "boolean", "description": "Whether initial starter dataset has been seeded for this user." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "viewRole",
+        "tierName",
+        "locale",
+        "preferredSession",
+        "experienceLevel",
+        "riskAckAccepted",
+        "currentPhase",
+        "unlockedPhases",
+        "completedLessonIds",
+        "quizScores",
+        "maxRiskRulePercent",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradeEntry": {
+      "title": "TradeEntry",
+      "description": "Structured trade journal entry logged by a student.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "description": "ISO date YYYY-MM-DD." },
+        "pair": { "type": "string", "description": "Instrument ticker (e.g., XAU/USD, EUR/USD)." },
+        "direction": { "type": "string", "enum": ["Long", "Short"] },
+        "session": { "type": "string", "enum": ["Asian", "London", "New York"] },
+        "entryPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "riskPercent": { "type": "number" },
+        "actualR": { "type": "number" },
+        "pnlUsd": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["Win", "Loss", "BE"] },
+        "setupTag": { "type": "string" },
+        "followedPlan": { "type": "boolean" },
+        "emotion": { "type": "string", "enum": ["Calm", "FOMO", "Revenge", "Hesitant"] },
+        "preNote": { "type": "string" },
+        "postNote": { "type": "string" },
+        "chartUri": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "date",
+        "pair",
+        "direction",
+        "session",
+        "entryPrice",
+        "stopLoss",
+        "takeProfit",
+        "riskPercent",
+        "actualR",
+        "pnlUsd",
+        "outcome",
+        "setupTag",
+        "followedPlan",
+        "emotion",
+        "preNote",
+        "postNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonNote": {
+      "title": "LessonNote",
+      "description": "Personal timestamped study note tied to a curriculum lesson.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string" },
+        "timestampLabel": { "type": "string" },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["lessonId", "timestampLabel", "body", "createdAt"]
+    },
+    "GateSubmission": {
+      "title": "GateSubmission",
+      "description": "Practical phase gate chart markup and demo verification submission.",
+      "type": "object",
+      "properties": {
+        "studentName": { "type": "string" },
+        "phaseNumber": { "type": "integer" },
+        "pair": { "type": "string" },
+        "timeframe": { "type": "string" },
+        "bias": { "type": "string", "enum": ["Bullish", "Bearish", "Neutral"] },
+        "invalidationNote": { "type": "string" },
+        "chartUri": { "type": "string" },
+        "demoAccountRef": { "type": "string" },
+        "demoServer": { "type": "string" },
+        "demoBroker": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending Review", "Approved", "Revision Requested"] },
+        "mentorFeedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "studentName",
+        "phaseNumber",
+        "pair",
+        "timeframe",
+        "bias",
+        "invalidationNote",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomLesson": {
+      "title": "CustomLesson",
+      "description": "Mentor-published curriculum lesson module.",
+      "type": "object",
+      "properties": {
+        "phaseNumber": { "type": "integer" },
+        "moduleTitle": { "type": "string" },
+        "title": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["phaseNumber", "moduleTitle", "title", "durationMinutes", "summary", "createdAt"]
+    },
+    "LiveSession": {
+      "title": "LiveSession",
+      "description": "Scheduled live desk session or replay archive entry.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "sessionType": { "type": "string", "enum": ["Weekly Outlook", "NY Live Execution", "Psychology Workshop", "Journal Audit"] },
+        "host": { "type": "string" },
+        "pairFocus": { "type": "string" },
+        "scheduledLabel": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "liveNow": { "type": "boolean" },
+        "hasReplay": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["title", "sessionType", "host", "pairFocus", "scheduledLabel", "durationMinutes", "liveNow", "hasReplay", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Desk broadcast or mentor progression notification.",
+      "type": "object",
+      "properties": {
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["Gate", "Live", "Desk"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["body", "category", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Structured academy trade review post shared across authenticated members.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["academy"] },
+        "channel": { "type": "string", "enum": ["#phase-1-help", "#phase-2-markups", "#xauusd-analysis", "#majors-review", "#psychology-accountability"] },
+        "authorName": { "type": "string" },
+        "authorBadge": { "type": "string", "enum": ["Mentor Verified", "Pro Member", "Foundation"] },
+        "pair": { "type": "string" },
+        "timeframe": { "type": "string" },
+        "bias": { "type": "string", "enum": ["Bullish", "Bearish"] },
+        "invalidation": { "type": "string" },
+        "riskPercent": { "type": "number" },
+        "notes": { "type": "string" },
+        "upvotes": { "type": "integer" },
+        "replies": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "visibility",
+        "channel",
+        "authorName",
+        "authorBadge",
+        "pair",
+        "timeframe",
+        "bias",
+        "invalidation",
+        "riskPercent",
+        "notes",
+        "upvotes",
+        "replies",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile, progression, quiz scores, and preferences."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeEntry" },
+      "description": "Student's structured trade journal entries."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/LessonNote" },
+      "description": "Student's personal timestamped lesson study notes."
+    },
+    "/users/{userId}/gateSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/GateSubmission" },
+      "description": "Student's practical gate markup submissions and mentor review feedback."
+    },
+    "/users/{userId}/customLessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/CustomLesson" },
+      "description": "Custom lessons added via Mentor Curriculum CMS."
+    },
+    "/users/{userId}/liveSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LiveSession" },
+      "description": "Scheduled live desk sessions and replay archive entries."
+    },
+    "/users/{userId}/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Mentor feedback notifications and desk broadcasts."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Template-enforced trade review threads shared across authenticated academy members."
+    }
+  }
+}
