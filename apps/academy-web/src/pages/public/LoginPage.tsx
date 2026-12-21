@@ -6,6 +6,9 @@ import { Shield, GraduationCap, ArrowRight, Loader2, KeyRound, Mail, Lock, User,
 
 type AuthMode = 'main' | 'email-signin' | 'email-register' | 'email-verify' | 'email-forgot' | 'email-reset' | 'otp'
 
+// Signing into the academy lands you in its own LMS, not the signals desk.
+const ACADEMY_HOME = '/portal/academy'
+
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -43,7 +46,7 @@ export function LoginPage() {
   // Handle OIDC callback - detect ?oidc=success and fetch user data from cookie session
   const returnToParam = searchParams.get('return_to')
   const returnToPath =
-    returnToParam && /^\/(portal|onboarding)(\/|$)/.test(returnToParam) ? returnToParam : '/portal'
+    returnToParam && /^\/(portal|onboarding)(\/|$)/.test(returnToParam) ? returnToParam : ACADEMY_HOME
 
   useEffect(() => {
     const oidcSuccess = searchParams.get('oidc') === 'success'
@@ -71,7 +74,7 @@ export function LoginPage() {
   }, [searchParams, navigate, setAuth, returnToPath])
 
   const handleOidcLogin = () => {
-    const params = new URLSearchParams({ app: 'academy', return_to: '/portal' })
+    const params = new URLSearchParams({ app: 'academy', return_to: ACADEMY_HOME })
     window.location.href = `${AUTH_API_ORIGIN}/api/auth/telegram-oidc/authorize?${params.toString()}`
   }
 
@@ -99,7 +102,7 @@ export function LoginPage() {
     try {
       const res = await api.post<{ token: string; user: any }>('/auth/login', { email, password })
       setAuth(res.token, res.user)
-      navigate('/portal')
+      navigate(ACADEMY_HOME)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
@@ -116,7 +119,7 @@ export function LoginPage() {
     try {
       const res = await api.post<{ token: string; user: any }>('/auth/verify-email', { email, code: otpCode })
       setAuth(res.token, res.user)
-      navigate('/portal')
+      navigate(ACADEMY_HOME)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed')
     } finally {
@@ -182,7 +185,7 @@ export function LoginPage() {
     try {
       const res = await api.post<{ token: string; user: any }>('/auth/otp/verify', { username: otpUsername.replace(/^@+/, ''), code: otpCode })
       setAuth(res.token, res.user)
-      navigate('/portal')
+      navigate(ACADEMY_HOME)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed')
     } finally {
