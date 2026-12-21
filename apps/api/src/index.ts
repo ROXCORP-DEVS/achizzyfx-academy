@@ -5,6 +5,8 @@ import rateLimit from "@fastify/rate-limit";
 import jwt from "@fastify/jwt";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { db, client } from "./db/index.js";
 import { authRoutes } from "./routes/auth.js";
 import { studentRoutes } from "./routes/student.js";
 import { adminRoutes } from "./routes/admin.js";
@@ -65,6 +67,10 @@ server.get("/health", async () => {
 
 const start = async () => {
   try {
+    console.log("[AchizzyFX API Engine] Running database migrations...");
+    await migrate(db, { migrationsFolder: "./drizzle" });
+    console.log("[AchizzyFX API Engine] Migrations applied successfully.");
+
     const port = Number(process.env.PORT) || 3000;
     const host = process.env.HOST || "0.0.0.0";
     await server.listen({ port, host });
@@ -72,6 +78,7 @@ const start = async () => {
     console.log(`[OpenAPI Documentation] Available at http://${host}:${port}/documentation`);
   } catch (err) {
     server.log.error(err);
+    await client.end();
     process.exit(1);
   }
 };
