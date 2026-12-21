@@ -69,14 +69,14 @@ export function AcademyPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Academy</h1>
+        <h1 className="text-xl md:text-2xl font-bold text-white">Academy</h1>
         <p className="text-sm text-[#93A29B] mt-1">Structured courses, interactive drills, and progress tracking.</p>
       </div>
 
       {/* Progress */}
-      <div className="rounded-xl border border-[#d4af37]/10 bg-[#0B1C15]/60 p-5">
+      <div className="rounded-xl border border-[#d4af37]/10 bg-[#0B1C15]/60 p-4 md:p-5">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium text-white">Overall Progress</span>
           <span className="text-xs text-[#93A29B]">{completedCount} / {lessons.length} lessons</span>
@@ -90,10 +90,10 @@ export function AcademyPage() {
       </div>
 
       {/* Categories */}
-      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0">
         <button
           onClick={() => setActiveCategory(null)}
-          className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+          className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors min-h-[40px] ${
             activeCategory === null ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30' : 'text-[#93A29B] border border-[#d4af37]/10 hover:text-white'
           }`}
         >
@@ -103,7 +103,7 @@ export function AcademyPage() {
           <button
             key={cat.id}
             onClick={() => setActiveCategory(cat.id)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors min-h-[40px] ${
               activeCategory === cat.id ? 'bg-[#d4af37]/20 text-[#d4af37] border border-[#d4af37]/30' : 'text-[#93A29B] border border-[#d4af37]/10 hover:text-white'
             }`}
           >
@@ -115,15 +115,15 @@ export function AcademyPage() {
       {/* Lessons */}
       <div className="rounded-xl border border-[#d4af37]/10 bg-[#0B1C15]/60 backdrop-blur-sm">
         {filteredLessons.length === 0 ? (
-          <div className="px-5 py-12 text-center">
+          <div className="px-5 py-16 text-center">
             <BookOpen className="h-10 w-10 text-slate-600 mx-auto mb-3" />
             <p className="text-sm text-[#93A29B]">No lessons available yet.</p>
           </div>
         ) : (
           <div className="divide-y divide-[#d4af37]/5">
             {filteredLessons.map((lesson) => (
-              <div key={lesson.id} className="flex items-center gap-4 px-5 py-4">
-                <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${
+              <div key={lesson.id} className="flex items-center gap-3 px-4 py-3.5">
+                <div className={`flex h-10 w-10 items-center justify-center rounded-lg shrink-0 ${
                   lesson.completed ? 'bg-[#18b76b]/20 text-[#18b76b]' : 'bg-[#d4af37]/10 text-[#d4af37]'
                 }`}>
                   {lesson.completed ? <CheckCircle2 className="h-5 w-5" /> : <Play className="h-4 w-4" />}
@@ -137,9 +137,10 @@ export function AcademyPage() {
                 {!lesson.completed && (
                   <button
                     onClick={() => markComplete(lesson.id)}
-                    className="rounded-lg border border-[#18b76b]/30 px-3 py-1.5 text-xs font-medium text-[#18b76b] hover:bg-[#18b76b]/10 transition-colors"
+                    className="rounded-lg border border-[#18b76b]/30 px-3 py-2 text-xs font-medium text-[#18b76b] hover:bg-[#18b76b]/10 active:bg-[#18b76b]/20 transition-colors shrink-0 min-h-[36px]"
                   >
-                    Complete
+                    <span className="hidden sm:inline">Complete</span>
+                    <CheckCircle2 className="h-4 w-4 sm:hidden" />
                   </button>
                 )}
               </div>
