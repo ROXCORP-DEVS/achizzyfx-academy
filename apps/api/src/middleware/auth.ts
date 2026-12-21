@@ -8,12 +8,6 @@ export interface JwtPayload {
   role: "STUDENT" | "INSTRUCTOR" | "ADMIN";
 }
 
-declare module "fastify" {
-  interface FastifyRequest {
-    user?: JwtPayload;
-  }
-}
-
 export async function authenticateJwt(request: FastifyRequest, reply: FastifyReply) {
   try {
     const payload = await request.jwtVerify<JwtPayload>();
