@@ -1,5 +1,10 @@
 const API_BASE = '/api'
 
+// Telegram OIDC must run first-party on the auth API host: Telegram returns the
+// browser to that host's /callback, so the state/PKCE cookies have to live there.
+// Navigating through this app's own /api proxy would split them across hosts.
+export const AUTH_API_ORIGIN = 'https://achizzyfx.com'
+
 class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) {
     super(message)

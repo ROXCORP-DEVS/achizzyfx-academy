@@ -10,10 +10,12 @@ const DIST = path.join(__dirname, 'dist')
 
 const API_PROXY_TARGET = process.env.API_PROXY_TARGET || 'https://achizzyfx.com'
 
+// No cookieDomainRewrite: the auth API sets aegis_session with Domain=.achizzyfx.com
+// so the main site and this portal share one session. Rewriting it would pin the
+// cookie to academy.achizzyfx.com and break that shared auth.
 app.use('/api', createProxyMiddleware({
   target: API_PROXY_TARGET,
   changeOrigin: true,
-  cookieDomainRewrite: { '*': '' },
   selfHandleResponse: false,
 }))
 

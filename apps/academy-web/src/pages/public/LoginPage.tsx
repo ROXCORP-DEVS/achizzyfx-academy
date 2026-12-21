@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
-import { api } from '@/lib/api'
+import { api, AUTH_API_ORIGIN } from '@/lib/api'
 import { Shield, GraduationCap, ArrowRight, Loader2, KeyRound, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
 
 type AuthMode = 'main' | 'email-signin' | 'email-register' | 'email-verify' | 'email-forgot' | 'email-reset' | 'otp'
@@ -41,33 +41,38 @@ export function LoginPage() {
   }, [])
 
   // Handle OIDC callback - detect ?oidc=success and fetch user data from cookie session
+  const returnToParam = searchParams.get('return_to')
+  const returnToPath =
+    returnToParam && /^\/(portal|onboarding)(\/|$)/.test(returnToParam) ? returnToParam : '/portal'
+
   useEffect(() => {
     const oidcSuccess = searchParams.get('oidc') === 'success'
     const oidcError = searchParams.get('error')
-    
+
     if (oidcError) {
       setError(`Authentication failed: ${oidcError}`)
       setMode('main')
       return
     }
-    
+
     if (oidcSuccess) {
       setIsLogin(true)
       api.get<any>('/me')
         .then((data) => {
           const user = { ...data.user, access_tier: data.access_tier, entitlements: data.entitlements, trial: data.trial }
           setCookieAuth(user)
-          navigate('/portal', { replace: true })
+          navigate(returnToPath, { replace: true })
         })
         .catch((err) => {
           setError('Failed to complete sign in. Please try again.')
           setIsLogin(false)
         })
     }
-  }, [searchParams, navigate, setAuth])
+  }, [searchParams, navigate, setAuth, returnToPath])
 
   const handleOidcLogin = () => {
-    window.location.href = '/api/auth/telegram-oidc/authorize'
+    const params = new URLSearchParams({ app: 'academy', return_to: '/portal' })
+    window.location.href = `${AUTH_API_ORIGIN}/api/auth/telegram-oidc/authorize?${params.toString()}`
   }
 
   const handleEmailRegister = async (e: React.FormEvent) => {
