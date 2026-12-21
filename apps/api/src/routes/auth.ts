@@ -16,8 +16,10 @@ function verifyTelegramAuth(data: Record<string, string>, botToken: string): boo
 }
 
 export async function authRoutes(fastify: FastifyInstance) {
-  // Telegram Login Widget Auth
-  fastify.post("/api/v1/auth/telegram", async (request, reply) => {
+  // Telegram Login Widget Auth - strict rate limit
+  fastify.post("/api/v1/auth/telegram", {
+    config: { rateLimit: { max: 5, timeWindow: "1 minute" } }
+  }, async (request, reply) => {
     const bodySchema = z.object({
       id: z.string(),
       first_name: z.string(),
@@ -40,6 +42,13 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     if (!verifyTelegramAuth(parsed.data, botToken)) {
       return reply.status(401).send({ error: "Unauthorized", message: "Invalid Telegram auth hash." });
+    }
+
+    // Prevent replay attacks - auth_date must be within 5 minutes
+    const authDate = parseInt(parsed.data.auth_date);
+    const now = Math.floor(Date.now() / 1000);
+    if (now - authDate > 300) {
+      return reply.status(401).send({ error: "Unauthorized", message: "Telegram auth expired." });
     }
 
     const { id, first_name, last_name, username, photo_url } = parsed.data;
@@ -97,8 +106,10 @@ export async function authRoutes(fastify: FastifyInstance) {
     });
   });
 
-  // Register / Login with Google or Email
-  fastify.post("/api/v1/auth/register", async (request, reply) => {
+  // Register / Login with Google or Email - strict rate limit
+  fastify.post("/api/v1/auth/register", {
+    config: { rateLimit: { max: 5, timeWindow: "1 minute" } }
+  }, async (request, reply) => {
     const bodySchema = z.object({
       email: z.string().email(),
       fullName: z.string().min(1),

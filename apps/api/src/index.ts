@@ -7,7 +7,7 @@ import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { db, client, schema } from "./db/index.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { authRoutes } from "./routes/auth.js";
 import { studentRoutes } from "./routes/student.js";
 import { adminRoutes } from "./routes/admin.js";
@@ -15,7 +15,23 @@ import { integrationRoutes } from "./routes/integrations.js";
 import { authenticateJwt } from "./middleware/auth.js";
 
 const server = Fastify({
-  logger: true
+  logger: {
+    level: process.env.NODE_ENV === "production" ? "info" : "debug",
+    transport: process.env.NODE_ENV !== "production" ? {
+      target: "pino-pretty",
+      options: { translateTime: "HH:MM:ss Z", ignore: "pid,hostname" }
+    } : undefined
+  }
+});
+
+// Request timing hook
+server.addHook("onRequest", async (request) => {
+  (request as any).startTime = performance.now();
+});
+
+server.addHook("onResponse", async (request, reply) => {
+  const duration = (performance.now() - (request as any).startTime).toFixed(2);
+  reply.header("X-Response-Time", `${duration}ms`);
 });
 
 // Register JWT
@@ -26,18 +42,36 @@ server.register(jwt, {
 // Decorate request with authenticateJwt helper
 server.decorate("authenticateJwt", authenticateJwt);
 
-// Register CORS, Helmet, Rate Limit
+// Register CORS - explicit origins in production
 await server.register(cors, {
-  origin: true
+  origin: process.env.NODE_ENV === "production"
+    ? ["https://academy.achizzyfx.com", "https://achizzyfx.com"]
+    : true,
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Device-Fingerprint", "X-Device-Platform"]
 });
 
+// Register Helmet with proper CSP
 await server.register(helmet, {
-  contentSecurityPolicy: false
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://telegram.org"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "https:", "https://t.me"],
+      connectSrc: ["'self'", "https://achizzyfx-api-production.up.railway.app"],
+      frameSrc: ["'self'", "https://telegram.org"]
+    }
+  },
+  crossOriginEmbedderPolicy: false
 });
 
+// Global rate limit
 await server.register(rateLimit, {
   max: 100,
-  timeWindow: "1 minute"
+  timeWindow: "1 minute",
+  keyGenerator: (request) => request.ip || "unknown"
 });
 
 // Register Swagger OpenAPI Documentation
@@ -47,12 +81,32 @@ await server.register(swagger, {
       title: "AchizzyFX Academy API Engine",
       description: "Production API for Forex Education, Interactive Drills, and CMS Course Builder",
       version: "1.0.0"
-    }
+    },
+    servers: [{ url: process.env.RAILWAY_PUBLIC_DOMAIN || "http://localhost:3000" }]
   }
 });
 
 await server.register(swaggerUi, {
   routePrefix: "/documentation"
+});
+
+// Global error handler
+server.setErrorHandler((error, request, reply) => {
+  request.log.error(error);
+  const err = error as any;
+  const statusCode = err.statusCode ?? 500;
+  const code = err.code || (statusCode === 404 ? "NOT_FOUND" : "INTERNAL_ERROR");
+  const message = statusCode >= 500
+    ? (process.env.NODE_ENV === "production" ? "An unexpected error occurred." : err.message)
+    : err.message;
+
+  reply.status(statusCode).send({
+    error: {
+      code,
+      message,
+      ...(process.env.NODE_ENV !== "production" && statusCode >= 500 ? { stack: err.stack } : {}),
+    },
+  });
 });
 
 // Register API Route Modules
@@ -61,9 +115,34 @@ await server.register(studentRoutes);
 await server.register(adminRoutes);
 await server.register(integrationRoutes);
 
-// Health check endpoint
+// Health check endpoint with DB connectivity
 server.get("/health", async () => {
-  return { status: "ok", service: "achizzyfx-academy-api", timestamp: new Date().toISOString() };
+  const checks: Record<string, string> = {};
+  try {
+    await db.execute(sql`SELECT 1`);
+    checks.database = "connected";
+  } catch {
+    checks.database = "disconnected";
+  }
+  const allOk = checks.database === "connected";
+  return {
+    status: allOk ? "healthy" : "degraded",
+    service: "achizzyfx-academy-api",
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+    checks,
+  };
+});
+
+// Readiness probe (for load balancer / Railway routing)
+server.get("/ready", async (_request, reply) => {
+  try {
+    await db.execute(sql`SELECT 1`);
+    return { ready: true };
+  } catch {
+    reply.status(503);
+    return { ready: false };
+  }
 });
 
 async function seedIfEmpty() {
@@ -347,5 +426,16 @@ const start = async () => {
     process.exit(1);
   }
 };
+
+// Graceful shutdown
+const shutdown = async (signal: string) => {
+  console.log(`[AchizzyFX API Engine] Received ${signal}, closing gracefully...`);
+  await server.close();
+  await client.end();
+  process.exit(0);
+};
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
 start();
