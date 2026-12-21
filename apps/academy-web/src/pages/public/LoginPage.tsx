@@ -1,7 +1,13 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
 import { Shield, GraduationCap, ArrowRight, Loader2 } from 'lucide-react'
+
+declare global {
+  interface Window {
+    onTelegramAuth: (user: any) => void
+  }
+}
 
 export function LoginPage() {
   const [email, setEmail] = useState('')
@@ -10,6 +16,43 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const { login } = useAuth()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    window.onTelegramAuth = async (user: any) => {
+      setIsLogin(true)
+      setError('')
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://achizzyfx-api-production.up.railway.app'}/api/v1/auth/telegram`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(user)
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.message || 'Telegram auth failed')
+        localStorage.setItem('token', data.token)
+        localStorage.setItem('user', JSON.stringify(data.user))
+        navigate('/portal')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Telegram auth failed')
+      } finally {
+        setIsLogin(false)
+      }
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://telegram.org/js/telegram-widget.js?22'
+    script.async = true
+    script.setAttribute('data-telegram-login', 'rox_auth_2_bot')
+    script.setAttribute('data-size', 'large')
+    script.setAttribute('data-radius', '20')
+    script.setAttribute('data-onauth', 'onTelegramAuth(user)')
+    script.setAttribute('data-request-access', 'write')
+    document.getElementById('telegram-widget-container')?.appendChild(script)
+
+    return () => {
+      delete window.onTelegramAuth
+    }
+  }, [navigate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -94,6 +137,16 @@ export function LoginPage() {
                 {isLogin ? <><Loader2 className="h-4 w-4 animate-spin" /> Signing In...</> : <>Enter Academy <ArrowRight className="h-4 w-4" /></>}
               </button>
             </form>
+
+            {/* Telegram Login Widget */}
+            <div className="mt-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[#d4af37]/30 to-transparent" />
+                <span className="text-xs font-semibold text-[#93A29B]">OR</span>
+                <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[#d4af37]/30 to-transparent" />
+              </div>
+              <div id="telegram-widget-container" className="flex justify-center" />
+            </div>
 
             <div className="mt-6 text-center">
               <p className="text-xs text-[#93A29B]">
