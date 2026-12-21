@@ -91,8 +91,8 @@ export function PublicLayout() {
                 <a href="https://achizzyfx.com" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-[#93A29B] hover:text-[#D4AF37] transition-colors">
                   AchizzyFX Main <ExternalLink className="h-3 w-3" />
                 </a>
-                <a href="/portal" className="flex items-center gap-1.5 text-sm text-[#93A29B] hover:text-[#D4AF37] transition-colors">
-                  Signal Portal
+                <a href="https://achizzyfx.com/portal" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-[#93A29B] hover:text-[#D4AF37] transition-colors">
+                  Signal Portal <ExternalLink className="h-3 w-3" />
                 </a>
                 <a href="https://t.me/AchizzyFX" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-[#93A29B] hover:text-[#D4AF37] transition-colors">
                   Telegram Channel <ExternalLink className="h-3 w-3" />
