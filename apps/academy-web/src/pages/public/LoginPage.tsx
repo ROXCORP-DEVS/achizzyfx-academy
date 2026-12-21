@@ -22,7 +22,7 @@ export function LoginPage() {
       setIsLogin(true)
       setError('')
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'https://achizzyfx-api-production.up.railway.app'}/api/v1/auth/telegram`, {
+        const res = await fetch(`${(import.meta as any).env?.VITE_API_URL || 'https://achizzyfx-api-production.up.railway.app'}/api/v1/auth/telegram`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(user)
@@ -50,7 +50,7 @@ export function LoginPage() {
     document.getElementById('telegram-widget-container')?.appendChild(script)
 
     return () => {
-      delete window.onTelegramAuth
+      window.onTelegramAuth = undefined as any
     }
   }, [navigate])
 
