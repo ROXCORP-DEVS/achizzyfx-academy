@@ -72,8 +72,7 @@ export async function authRoutes(fastify: FastifyInstance) {
       await db.update(schema.users)
         .set({
           fullName,
-          telegramUsername: username,
-          avatarUrl: photo_url || user.avatarUrl
+          telegramUsername: username
         })
         .where(eq(schema.users.id, user.id));
     }
