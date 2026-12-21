@@ -2,9 +2,9 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
 import { api, AUTH_API_ORIGIN } from '@/lib/api'
-import { Shield, GraduationCap, ArrowRight, Loader2, KeyRound, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
+import { Shield, GraduationCap, ArrowRight, Loader2, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
 
-type AuthMode = 'main' | 'email-signin' | 'email-register' | 'email-verify' | 'email-forgot' | 'email-reset' | 'otp'
+type AuthMode = 'main' | 'email-signin' | 'email-register' | 'email-verify' | 'email-forgot' | 'email-reset'
 
 // Signing into the academy lands you in its own LMS, not the signals desk.
 const ACADEMY_HOME = '/portal/academy'
@@ -25,8 +25,7 @@ export function LoginPage() {
   const [telegramUsername, setTelegramUsername] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
-  const [otpCode, setOtpCode] = useState('')
-  const [otpUsername, setOtpUsername] = useState('')
+  const [emailCode, setEmailCode] = useState('')
   const [resetCode, setResetCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
 
@@ -47,31 +46,45 @@ export function LoginPage() {
   const returnToParam = searchParams.get('return_to')
   const returnToPath =
     returnToParam && /^\/(portal|onboarding)(\/|$)/.test(returnToParam) ? returnToParam : ACADEMY_HOME
+  const oidcHandled = useRef(false)
 
   useEffect(() => {
     const oidcSuccess = searchParams.get('oidc') === 'success'
     const oidcError = searchParams.get('error')
+    if (!oidcSuccess && !oidcError) return
+    // StrictMode re-runs effects in dev, and the query params outlive the handler,
+    // so the session exchange must be claimed exactly once.
+    if (oidcHandled.current) return
+    oidcHandled.current = true
 
     if (oidcError) {
-      setError(`Authentication failed: ${oidcError}`)
+      setError(
+        oidcError === 'INVALID_STATE'
+          ? 'Your Telegram session expired. Please try signing in again.'
+          : oidcError === 'MISSING_CODE'
+            ? 'Telegram did not complete the sign-in. Please try again.'
+            : oidcError === 'CONFIG_ERROR'
+              ? 'Telegram sign-in is unavailable right now. Please use email and password.'
+              : 'Telegram sign-in failed. Please try again or use email and password.',
+      )
       setMode('main')
+      navigate('/login', { replace: true })
       return
     }
 
-    if (oidcSuccess) {
-      setIsLogin(true)
-      api.get<any>('/me')
-        .then((data) => {
-          const user = { ...data.user, access_tier: data.access_tier, entitlements: data.entitlements, trial: data.trial }
-          setCookieAuth(user)
-          navigate(returnToPath, { replace: true })
-        })
-        .catch((err) => {
-          setError('Failed to complete sign in. Please try again.')
-          setIsLogin(false)
-        })
-    }
-  }, [searchParams, navigate, setAuth, returnToPath])
+    setIsLogin(true)
+    api.get<any>('/me')
+      .then((data) => {
+        const user = { ...data.user, access_tier: data.access_tier, entitlements: data.entitlements, trial: data.trial }
+        setCookieAuth(user)
+        navigate(returnToPath, { replace: true })
+      })
+      .catch(() => {
+        setError('Failed to complete sign in. Please try again.')
+        setIsLogin(false)
+        navigate('/login', { replace: true })
+      })
+  }, [searchParams, navigate, returnToPath, setCookieAuth])
 
   const handleOidcLogin = () => {
     const params = new URLSearchParams({ app: 'academy', return_to: ACADEMY_HOME })
@@ -113,11 +126,11 @@ export function LoginPage() {
   const handleVerifyEmail = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (otpCode.length !== 6) { setError('Enter the 6-digit code'); return }
+    if (emailCode.length !== 6) { setError('Enter the 6-digit code'); return }
 
     setIsLogin(true)
     try {
-      const res = await api.post<{ token: string; user: any }>('/auth/verify-email', { email, code: otpCode })
+      const res = await api.post<{ token: string; user: any }>('/auth/verify-email', { email, code: emailCode })
       setAuth(res.token, res.user)
       navigate(ACADEMY_HOME)
     } catch (err) {
@@ -155,39 +168,6 @@ export function LoginPage() {
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Reset failed')
-    } finally {
-      setIsLogin(false)
-    }
-  }
-
-  const handleOtpRequest = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    if (!otpUsername) { setError('Enter your Telegram @username'); return }
-
-    setIsLogin(true)
-    try {
-      await api.post<{ sent: boolean; request_id: string }>('/auth/otp/request', { username: otpUsername.replace(/^@+/, '') })
-      setMode('otp')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send code')
-    } finally {
-      setIsLogin(false)
-    }
-  }
-
-  const handleOtpVerify = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    if (otpCode.length !== 6) { setError('Enter the 6-digit code'); return }
-
-    setIsLogin(true)
-    try {
-      const res = await api.post<{ token: string; user: any }>('/auth/otp/verify', { username: otpUsername.replace(/^@+/, ''), code: otpCode })
-      setAuth(res.token, res.user)
-      navigate(ACADEMY_HOME)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification failed')
     } finally {
       setIsLogin(false)
     }
@@ -284,14 +264,6 @@ export function LoginPage() {
                     >
                       <User className="h-4 w-4" />
                       Create Account
-                    </button>
-
-                    <button
-                      onClick={() => { setMode('otp'); setError(''); setOtpUsername('') }}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#d4af37]/15 bg-white/[0.03] px-4 py-3 text-sm font-medium text-[#93A29B] transition-all hover:border-[#d4af37]/30 hover:bg-white/[0.06] hover:text-white"
-                    >
-                      <KeyRound className="h-4 w-4" />
-                      Sign in with @username + code
                     </button>
                   </div>
                 </div>
@@ -395,7 +367,7 @@ export function LoginPage() {
                 <p className="text-sm text-[#93A29B] text-center">Enter the 6-digit code sent to <span className="text-white font-medium">{email}</span></p>
 
                 <div>
-                  <input type="text" value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" maxLength={6} className={`${inputClass} text-center font-mono text-lg tracking-[0.5em]`} required />
+                  <input type="text" value={emailCode} onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" maxLength={6} className={`${inputClass} text-center font-mono text-lg tracking-[0.5em]`} required />
                 </div>
 
                 <button type="submit" disabled={isLogin} className={btnPrimary} style={btnPrimaryStyle}>
@@ -427,26 +399,6 @@ export function LoginPage() {
                   &larr; Back to Sign In
                 </button>
               </form>
-            )}
-
-            {/* ── Telegram OTP ──────────────────────────────────────────── */}
-            {mode === 'otp' && (
-              <>
-                <form onSubmit={handleOtpRequest} className="space-y-4">
-                  <div>
-                    <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Telegram @username</label>
-                    <input type="text" value={otpUsername} onChange={(e) => setOtpUsername(e.target.value)} placeholder="@your_username" className={inputClass} />
-                    <p className="mt-1.5 text-[11px] text-[#93A29B]">Must have started @AegisFilterBot first</p>
-                  </div>
-                  <button type="submit" disabled={isLogin} className={btnPrimary} style={btnPrimaryStyle}>
-                    {isLogin ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending...</> : <>Send Code <ArrowRight className="h-4 w-4" /></>}
-                  </button>
-                </form>
-
-                <button onClick={() => { setMode('main'); setError('') }} className="mt-4 w-full text-center text-xs text-[#93A29B] hover:text-[#d4af37] transition-colors">
-                  &larr; Back
-                </button>
-              </>
             )}
           </div>
         </div>
