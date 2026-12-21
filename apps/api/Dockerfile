@@ -2,25 +2,19 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy root package files
-COPY package.json package-lock.json ./
+# Copy root monorepo files for workspace resolution
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared-schemas/package.json ./packages/shared-schemas/
 COPY apps/api/package.json ./apps/api/
 
-# Install dependencies
 RUN npm ci
 
-# Copy source
 COPY packages/shared-schemas ./packages/shared-schemas
 COPY apps/api ./apps/api
 
-# Build shared schemas first
 RUN npm run build --workspace=packages/shared-schemas
-
-# Build API
 RUN npm run build --workspace=apps/api
 
-# Production stage
 FROM node:20-alpine
 
 WORKDIR /app
