@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { BookOpen, Lock, ArrowRight, Clock, BarChart3 } from 'lucide-react'
+import { useScrollReveal } from '@/hooks/useScrollReveal'
 
 const COURSES = [
   {
@@ -50,25 +51,27 @@ const DIFF_COLORS: Record<string, string> = {
 }
 
 export function CoursesPage() {
+  const revealRef = useScrollReveal()
+
   return (
     <div className="px-6 py-20 md:py-28">
-      <div className="mx-auto max-w-[1200px]">
+      <div className="mx-auto max-w-[1200px]" ref={revealRef}>
         <div className="text-center mb-14">
-          <span className="text-xs font-bold text-[#D4AF37] tracking-wider">CURRICULUM</span>
-          <h1 className="mt-3 text-4xl font-extrabold text-white md:text-5xl">Course Catalog</h1>
-          <p className="mx-auto mt-4 max-w-xl text-[#93A29B]">Progression-gated courses designed for Nigerian retail traders. Each phase unlocks the next through checkpoint exams.</p>
+          <span className="reveal-up stagger-1 text-xs font-bold text-[#D4AF37] tracking-wider">CURRICULUM</span>
+          <h1 className="reveal-up stagger-2 mt-3 text-4xl font-extrabold text-white md:text-5xl">Course Catalog</h1>
+          <p className="reveal-up stagger-3 mx-auto mt-4 max-w-xl text-[#93A29B]">Progression-gated courses designed for Nigerian retail traders. Each phase unlocks the next through checkpoint exams.</p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {COURSES.map((course) => (
+          {COURSES.map((course, i) => (
             <div
               key={course.id}
-              className="group relative rounded-2xl border border-[#d4af37]/10 bg-[rgba(11,28,21,0.85)] overflow-hidden backdrop-blur-sm transition-all hover:border-[#d4af37]/30 hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
+              className={`reveal-up stagger-${i + 1} group relative rounded-2xl border border-[#d4af37]/10 bg-[rgba(11,28,21,0.85)] overflow-hidden backdrop-blur-sm transition-all hover:border-[#d4af37]/30 hover:-translate-y-1 hover:shadow-[0_8px_32px_rgba(0,0,0,0.3)]`}
             >
-              {/* Thumbnail placeholder */}
+              {/* Thumbnail with hover glow */}
               <div className="h-40 bg-gradient-to-br from-[#12291F] to-[#0B1C15] flex items-center justify-center relative overflow-hidden">
                 <div className="absolute inset-0 opacity-20" style={{ background: 'radial-gradient(circle at 50% 50%, rgba(212,175,55,0.3) 0%, transparent 70%)' }} />
-                <BookOpen className="h-12 w-12 text-[#d4af37]/40" />
+                <BookOpen className="h-12 w-12 text-[#d4af37]/40 transition-all duration-300 group-hover:text-[#d4af37]/60 group-hover:scale-110" />
                 {course.locked && (
                   <div className="absolute inset-0 flex items-center justify-center bg-[#07130D]/60 backdrop-blur-sm">
                     <div className="flex items-center gap-2 rounded-full border border-[#d4af37]/20 bg-[#0B1C15]/90 px-4 py-2">
@@ -77,6 +80,8 @@ export function CoursesPage() {
                     </div>
                   </div>
                 )}
+                {/* Hover radial glow */}
+                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" style={{ background: 'radial-gradient(circle at 50% 50%, rgba(212,175,55,0.15) 0%, transparent 60%)' }} aria-hidden="true" />
               </div>
 
               <div className="p-5">
@@ -101,14 +106,14 @@ export function CoursesPage() {
                 {!course.locked ? (
                   <NavLink
                     to="/login"
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#d4af37]/30 py-2.5 text-sm font-bold text-[#D4AF37] transition-all hover:bg-[#d4af37]/10"
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#d4af37]/30 py-2.5 text-sm font-bold text-[#D4AF37] transition-all hover:bg-[#d4af37]/10 hover:-translate-y-0.5"
                   >
                     Start Course <ArrowRight className="h-4 w-4" />
                   </NavLink>
                 ) : (
                   <NavLink
                     to="/pricing"
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#d4af37]/15 py-2.5 text-sm font-medium text-[#93A29B] transition-all hover:border-[#d4af37]/30 hover:text-[#D4AF37]"
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#d4af37]/15 py-2.5 text-sm font-medium text-[#93A29B] transition-all hover:border-[#d4af37]/30 hover:text-[#D4AF37] hover:-translate-y-0.5"
                   >
                     Upgrade to Unlock
                   </NavLink>

@@ -1,11 +1,13 @@
 /* ============================================================
    ACHIZZYFX ACADEMY — BASE STYLES
+   Premium dark education platform
    ============================================================ */
 
 * { box-sizing: border-box; }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 88px;
   -webkit-text-size-adjust: 100%;
   font-feature-settings: 'kern' 1, 'liga' 1;
 }
@@ -22,12 +24,14 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* ─── Typography ─────────────────────────────────────────────────────────── */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--foreground);
   line-height: 1.2;
   margin: 0;
+  text-wrap: balance;
 }
 
 h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
@@ -36,9 +40,18 @@ h3 { font-size: clamp(1.25rem, 3vw, 1.75rem); }
 h4 { font-size: 1.25rem; }
 
 p { margin: 0; text-wrap: pretty; }
-a { color: inherit; text-decoration: none; transition: color var(--transition-fast); }
 
-::selection { background: rgba(212, 175, 55, 0.32); color: #f3d97d; }
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+/* ─── Selection & focus ──────────────────────────────────────────────────── */
+::selection {
+  background: rgba(212, 175, 55, 0.32);
+  color: #f3d97d;
+}
 
 :focus-visible {
   outline: 2px solid var(--gold);
@@ -46,12 +59,35 @@ a { color: inherit; text-decoration: none; transition: color var(--transition-fa
   border-radius: 4px;
 }
 
-svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* ─── SVG defaults ───────────────────────────────────────────────────────── */
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
+/* ─── Scrollbar — dark premium ───────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: #07130d; }
 ::-webkit-scrollbar-thumb { background: rgba(207, 217, 212, 0.18); border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+/* ─── Layout utilities ───────────────────────────────────────────────────── */
+.container {
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+}
+
+.container-narrow {
+  width: min(820px, 100% - 48px);
+  margin-inline: auto;
+}
+
+.section {
+  padding-block: clamp(64px, 9vw, 112px);
+}
 
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 .scrollbar-hide::-webkit-scrollbar { display: none; }
@@ -59,4 +95,113 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ─── Brand utilities ────────────────────────────────────────────────────── */
+.eyebrow {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+
+.text-gradient-gold {
+  background: linear-gradient(120deg, var(--gold-soft), var(--gold) 46%, var(--gold-deep));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ─── Glass card base ────────────────────────────────────────────────────── */
+.glass-card {
+  background: rgba(11, 28, 21, 0.85);
+  border: 1px solid rgba(212, 175, 55, 0.10);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-card-hover {
+  transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-base);
+}
+.glass-card-hover:hover {
+  transform: translateY(-4px);
+  border-color: rgba(212, 175, 55, 0.30);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+}
+
+/* ─── Gold button base ───────────────────────────────────────────────────── */
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22);
+  color: #07130D;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.btn-gold:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 28px rgba(212, 175, 55, 0.38);
+}
+
+.btn-gold:active {
+  transform: translateY(0);
+}
+
+/* ─── Grid background pattern ────────────────────────────────────────────── */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(207, 217, 212, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(207, 217, 212, 0.04) 1px, transparent 1px);
+  background-size: 68px 68px;
+}
+
+.bg-grid-mask {
+  mask-image: radial-gradient(circle at 50% 40%, #000 0%, transparent 76%);
+  -webkit-mask-image: radial-gradient(circle at 50% 40%, #000 0%, transparent 76%);
+}
+
+/* ─── Nav link underline animation ───────────────────────────────────────── */
+.nav-link {
+  position: relative;
+  padding-block: 6px;
+  transition: color 0.2s ease;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold-soft));
+  border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s ease;
+}
+
+.nav-link:hover {
+  color: var(--gold);
+}
+
+.nav-link:hover::after,
+.nav-link.active::after {
+  transform: scaleX(1);
+}
+
+.nav-link.active {
+  color: var(--gold);
 }
