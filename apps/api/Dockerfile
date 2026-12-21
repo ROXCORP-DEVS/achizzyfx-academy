@@ -2,18 +2,18 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy root monorepo files for workspace resolution
-COPY package.json package-lock.json tsconfig.base.json ./
-COPY packages/shared-schemas/package.json ./packages/shared-schemas/
-COPY apps/api/package.json ./apps/api/
+# Build shared-schemas first
+COPY shared-schemas/package.json shared-schemas/tsconfig.json ./shared-schemas/
+COPY shared-schemas/src ./shared-schemas/src
+WORKDIR /app/shared-schemas
+RUN npm install && npm run build
 
-RUN npm ci
-
-COPY packages/shared-schemas ./packages/shared-schemas
-COPY apps/api ./apps/api
-
-RUN npm run build --workspace=packages/shared-schemas
-RUN npm run build --workspace=apps/api
+# Build API
+WORKDIR /app
+COPY package.json ./
+RUN npm install
+COPY . .
+RUN npm run build
 
 FROM node:20-alpine
 
@@ -21,16 +21,11 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-COPY package.json package-lock.json ./
-COPY packages/shared-schemas/package.json ./packages/shared-schemas/
-COPY apps/api/package.json ./apps/api/
-
-RUN npm ci --omit=dev
-
-COPY --from=builder /app/packages/shared-schemas/dist ./packages/shared-schemas/dist
-COPY --from=builder /app/apps/api/dist ./apps/api/dist
-
-WORKDIR /app/apps/api
+COPY --from=builder /app/shared-schemas/dist ./shared-schemas/dist
+COPY --from=builder /app/shared-schemas/package.json ./shared-schemas/
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
 
 EXPOSE 3000
 
