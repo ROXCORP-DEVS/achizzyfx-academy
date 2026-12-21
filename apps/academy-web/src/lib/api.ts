@@ -1,26 +1,31 @@
-const API_BASE = '/api/v1'
+const API_BASE = '/api'
 
 class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message)
     this.name = 'ApiError'
   }
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem('achizzyfx_token')
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) || {}),
   }
-  if (token) headers['Authorization'] = `Bearer ${token}`
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers })
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: 'include',
+  })
+
+  if (res.status === 204) return undefined as T
+
+  const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new ApiError(res.status, body.message || body.error || `Request failed: ${res.status}`)
+    throw new ApiError(res.status, body.message || body.error?.message || `Request failed: ${res.status}`, body.error?.code || body.error)
   }
-  return res.json()
+  return body
 }
 
 export const api = {

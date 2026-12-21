@@ -1,0 +1,270 @@
+import { useState, useEffect } from 'react'
+import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
+import { CreditCard, Check, Loader2, ExternalLink, Shield, Bot, Zap, ArrowRight } from 'lucide-react'
+
+type Plan = {
+  code: string
+  name: string
+  price_usd: number
+  price_ngn: number
+  features: string[]
+  popular?: boolean
+}
+
+type BillingOverview = {
+  subscription: {
+    id: number
+    plan_code: string
+    status: string
+    currency: string
+    amount: string
+    current_period_end: string
+    cancel_at_period_end: boolean
+  } | null
+  payments: Array<{
+    id: number
+    plan_code: string
+    amount: string
+    currency: string
+    status: string
+    created_at: string
+  }>
+}
+
+export function BillingPage() {
+  const { profile } = useAuth()
+  const [billing, setBilling] = useState<BillingOverview | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD')
+  const [checkingOut, setCheckingOut] = useState('')
+
+  useEffect(() => {
+    loadBilling()
+  }, [])
+
+  async function loadBilling() {
+    try {
+      const data = await api.get<BillingOverview>('/billing')
+      setBilling(data)
+    } catch (err) {
+      console.error('Failed to load billing:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleCheckout(planCode: string) {
+    setCheckingOut(planCode)
+    try {
+      const res = await api.post<{ checkout_url: string }>('/billing/checkout', {
+        plan_code: planCode,
+        currency,
+      })
+      if (res.checkout_url) {
+        window.location.href = res.checkout_url
+      }
+    } catch (err) {
+      console.error('Checkout failed:', err)
+      setCheckingOut('')
+    }
+  }
+
+  async function handleCancelSubscription() {
+    if (!confirm('Are you sure? Your subscription will remain active until the end of the billing period.')) return
+    try {
+      await api.post('/billing/subscription/cancel')
+      await loadBilling()
+    } catch (err) {
+      console.error('Failed to cancel:', err)
+    }
+  }
+
+  const plans: Plan[] = [
+    {
+      code: 'autotrade_monthly',
+      name: 'Auto-Trade MT5 Pro',
+      price_usd: 50,
+      price_ngn: 75000,
+      features: [
+        'Personalized MT5 Expert Advisor',
+        'Automated signal execution',
+        'Personal feed key + token',
+        'Priority signal delivery',
+        'Cancel anytime',
+      ],
+      popular: true,
+    },
+    {
+      code: 'academy_monthly',
+      name: 'Academy Access',
+      price_usd: 30,
+      price_ngn: 45000,
+      features: [
+        'Full course library access',
+        'Interactive drills & checkpoints',
+        'Progress tracking & XP',
+        'Desk rank progression',
+        'Monthly mentorship calls',
+      ],
+    },
+  ]
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-white">Billing & Plans</h1>
+        <p className="text-sm text-[#93A29B] mt-1">Manage your subscription and payment history.</p>
+      </div>
+
+      {/* Current Subscription */}
+      {billing?.subscription && (
+        <div className="rounded-xl border border-[#18b76b]/30 bg-[#18b76b]/5 p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <Check className="h-4 w-4 text-[#18b76b]" />
+                <span className="text-sm font-semibold text-[#18b76b]">Active Subscription</span>
+              </div>
+              <p className="text-lg font-bold text-white">{billing.subscription.plan_code.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</p>
+              <p className="text-xs text-[#93A29B] mt-1">
+                {billing.subscription.currency} {billing.subscription.amount} · Renews {new Date(billing.subscription.current_period_end).toLocaleDateString()}
+              </p>
+              {billing.subscription.cancel_at_period_end && (
+                <p className="text-xs text-[#DC2626] mt-1">Cancels at end of period</p>
+              )}
+            </div>
+            {!billing.subscription.cancel_at_period_end && (
+              <button
+                onClick={handleCancelSubscription}
+                className="rounded-lg border border-[#DC2626]/30 px-3 py-1.5 text-xs text-[#DC2626] hover:bg-[#DC2626]/10 transition-colors"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Free Route */}
+      <div className="rounded-xl border border-[#d4af37]/10 bg-[#0B1C15]/60 backdrop-blur-sm p-5">
+        <div className="flex items-start gap-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#18b76b]/20 border border-[#18b76b]/30 shrink-0">
+            <Shield className="h-5 w-5 text-[#18b76b]" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-sm font-semibold text-white mb-1">Free via Exness IB</h3>
+            <p className="text-xs text-[#93A29B] mb-3">
+              Open a funded Exness account (min ${profile?.exness ? 'funded' : '100'}) under our partner link and get unlimited free AI signals — no subscription needed.
+            </p>
+            <a
+              href="https://exnessonelink.com/boarding/sign-up/a/f019xfl73p"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#18b76b] hover:text-[#34d399] transition-colors"
+            >
+              Open Exness Account <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Currency Toggle */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold text-white">Subscription Plans</h2>
+        <div className="flex items-center rounded-lg border border-[#d4af37]/15 overflow-hidden">
+          <button
+            onClick={() => setCurrency('USD')}
+            className={`px-3 py-1.5 text-xs font-medium transition-colors ${currency === 'USD' ? 'bg-[#d4af37]/20 text-[#d4af37]' : 'text-[#93A29B] hover:text-white'}`}
+          >
+            USD ($)
+          </button>
+          <button
+            onClick={() => setCurrency('NGN')}
+            className={`px-3 py-1.5 text-xs font-medium transition-colors ${currency === 'NGN' ? 'bg-[#d4af37]/20 text-[#d4af37]' : 'text-[#93A29B] hover:text-white'}`}
+          >
+            NGN (₦)
+          </button>
+        </div>
+      </div>
+
+      {/* Plans */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {plans.map((plan) => (
+          <div
+            key={plan.code}
+            className={`relative rounded-xl border p-5 transition-all ${
+              plan.popular
+                ? 'border-[#d4af37]/30 bg-gradient-to-b from-[#d4af37]/10 to-[#0B1C15]/60'
+                : 'border-[#d4af37]/10 bg-[#0B1C15]/60'
+            }`}
+          >
+            {plan.popular && (
+              <div className="absolute -top-2.5 left-4 rounded-full bg-[#d4af37] px-2.5 py-0.5 text-[10px] font-bold text-[#07130D]">
+                POPULAR
+              </div>
+            )}
+            <h3 className="text-base font-bold text-white mb-1">{plan.name}</h3>
+            <div className="flex items-baseline gap-1 mb-4">
+              <span className="text-2xl font-bold text-[#d4af37]">
+                {currency === 'USD' ? `$${plan.price_usd}` : `₦${plan.price_ngn.toLocaleString()}`}
+              </span>
+              <span className="text-xs text-[#93A29B]">/month</span>
+            </div>
+            <ul className="space-y-2 mb-5">
+              {plan.features.map((feature, i) => (
+                <li key={i} className="flex items-center gap-2 text-xs text-slate-300">
+                  <Check className="h-3.5 w-3.5 text-[#18b76b] shrink-0" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={() => handleCheckout(plan.code)}
+              disabled={checkingOut === plan.code}
+              className={`w-full rounded-full py-2.5 text-sm font-bold transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:translate-y-0 ${
+                plan.popular
+                  ? 'hover:shadow-[0_8px_24px_rgba(212,175,55,0.3)]'
+                  : 'border border-[#d4af37]/30 text-[#d4af37] hover:bg-[#d4af37]/10'
+              }`}
+              style={plan.popular ? { background: 'linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22)', color: '#07130D' } : {}}
+            >
+              {checkingOut === plan.code ? (
+                <Loader2 className="h-4 w-4 animate-spin inline" />
+              ) : billing?.subscription?.plan_code === plan.code ? (
+                'Current Plan'
+              ) : (
+                <>Subscribe <ArrowRight className="h-4 w-4 inline" /></>
+              )}
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* Payment History */}
+      {billing?.payments && billing.payments.length > 0 && (
+        <div className="rounded-xl border border-[#d4af37]/10 bg-[#0B1C15]/60 backdrop-blur-sm">
+          <div className="border-b border-[#d4af37]/10 px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-white">Payment History</h2>
+          </div>
+          <div className="divide-y divide-[#d4af37]/5">
+            {billing.payments.map((payment) => (
+              <div key={payment.id} className="flex items-center justify-between px-5 py-3">
+                <div>
+                  <p className="text-sm text-white">{payment.plan_code.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</p>
+                  <p className="text-xs text-[#93A29B]">{new Date(payment.created_at).toLocaleDateString()}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-mono text-white">{payment.currency} {payment.amount}</p>
+                  <p className={`text-[10px] font-medium ${payment.status === 'completed' ? 'text-[#18b76b]' : 'text-[#93A29B]'}`}>
+                    {payment.status}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

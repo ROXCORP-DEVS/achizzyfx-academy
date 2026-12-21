@@ -102,14 +102,14 @@ export function AdminLayout() {
               <DropdownMenuTrigger asChild>
                 <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/[0.06] transition-colors">
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#12291f] text-xs font-bold text-[#d4af37] ring-1 ring-[#d4af37]/30">
-                    {user?.fullName?.charAt(0) || 'A'}
+                    {user?.first_name?.charAt(0) || 'A'}
                   </div>
-                  <span className="hidden md:inline text-xs font-medium text-white/90">{user?.fullName || 'Admin'}</span>
+                  <span className="hidden md:inline text-xs font-medium text-white/90">{user?.first_name || 'Admin'}</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 bg-[#0B1C15] border-[#d4af37]/20">
                 <DropdownMenuLabel>
-                  <span className="text-sm font-medium text-white">{user?.fullName}</span>
+                  <span className="text-sm font-medium text-white">{user?.first_name}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator className="bg-[#d4af37]/10" />
                 <DropdownMenuItem onClick={logout} className="text-slate-300 focus:bg-[#d4af37]/10 focus:text-[#f3d97d]">Sign out</DropdownMenuItem>

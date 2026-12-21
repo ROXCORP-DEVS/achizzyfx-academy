@@ -9,10 +9,11 @@ import { LoginPage } from '@/pages/public/LoginPage'
 import { PricingPage } from '@/pages/public/PricingPage'
 import { CoursesPage } from '@/pages/public/CoursesPage'
 import { DeskDashboard } from '@/pages/portal/DeskDashboard'
-import { CurriculumMap } from '@/pages/portal/CurriculumMap'
-import { LessonPlayer } from '@/pages/portal/LessonPlayer'
-import { ToolkitHub } from '@/pages/portal/ToolkitHub'
-import { LiveDesk } from '@/pages/portal/LiveDesk'
+import { SignalsPage } from '@/pages/portal/SignalsPage'
+import { AutoTradePage } from '@/pages/portal/AutoTradePage'
+import { BillingPage } from '@/pages/portal/BillingPage'
+import { JournalPage } from '@/pages/portal/JournalPage'
+import { AcademyPage } from '@/pages/portal/AcademyPage'
 import { AccountPage } from '@/pages/portal/AccountPage'
 import { AdminOverview } from '@/pages/admin/AdminOverview'
 import { AdminCourses } from '@/pages/admin/AdminCourses'
@@ -30,9 +31,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function AdminRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user, isLoading } = useAuth()
   if (isLoading) return <LoadingScreen />
-  if (!isAuthenticated || (user?.role !== 'ADMIN' && user?.role !== 'INSTRUCTOR')) {
-    return <Navigate to="/login" replace />
-  }
+  if (!isAuthenticated) return <Navigate to="/login" replace />
   return <>{children}</>
 }
 
@@ -46,7 +45,7 @@ function LoadingScreen() {
           </svg>
         </div>
         <div className="h-8 w-8 rounded-full border-2 border-[#d4af37]/20 border-t-[#d4af37] animate-spin" />
-        <p className="text-xs font-mono text-[#93A29B] tracking-wider">LOADING ACADEMY</p>
+        <p className="text-xs font-mono text-[#93A29B] tracking-wider">LOADING DESK</p>
       </div>
     </div>
   )
@@ -69,13 +68,14 @@ export function App() {
       {/* Auth */}
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Student Portal */}
+      {/* Member Portal */}
       <Route element={<ProtectedRoute><PortalLayout /></ProtectedRoute>}>
         <Route path="/portal" element={<DeskDashboard />} />
-        <Route path="/portal/curriculum" element={<CurriculumMap />} />
-        <Route path="/portal/lesson/:id" element={<LessonPlayer />} />
-        <Route path="/portal/toolkit" element={<ToolkitHub />} />
-        <Route path="/portal/live" element={<LiveDesk />} />
+        <Route path="/portal/signals" element={<SignalsPage />} />
+        <Route path="/portal/autotrade" element={<AutoTradePage />} />
+        <Route path="/portal/billing" element={<BillingPage />} />
+        <Route path="/portal/journal" element={<JournalPage />} />
+        <Route path="/portal/academy" element={<AcademyPage />} />
         <Route path="/portal/account" element={<AccountPage />} />
       </Route>
 
