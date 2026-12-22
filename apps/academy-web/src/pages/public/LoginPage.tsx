@@ -1,13 +1,23 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
-import { api, AUTH_API_ORIGIN } from '@/lib/api'
+import { api } from '@/lib/api'
 import { Shield, GraduationCap, ArrowRight, Loader2, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
 
 type AuthMode = 'main' | 'email-signin' | 'email-register' | 'email-verify' | 'email-forgot' | 'email-reset'
 
 // Signing into the academy lands you in its own LMS, not the signals desk.
 const ACADEMY_HOME = '/portal/academy'
+
+interface TelegramWidgetUser {
+  id: number
+  first_name: string
+  last_name?: string
+  username?: string
+  photo_url?: string
+  auth_date: number
+  hash: string
+}
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -19,6 +29,7 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
+  const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [telegramUsername, setTelegramUsername] = useState('')
@@ -28,6 +39,11 @@ export function LoginPage() {
   const [otpNotice, setOtpNotice] = useState('')
   const [resetCode, setResetCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
+
+  // Telegram is optional and runtime-configured: the widget only renders once the API
+  // reports a bot, so enabling it never requires rebuilding the SPA.
+  const [telegramBot, setTelegramBot] = useState<string | null>(null)
+  const widgetRef = useRef<HTMLDivElement>(null)
 
   // Mouse spotlight tracking
   const cardRef = useRef<HTMLDivElement>(null)
@@ -42,77 +58,79 @@ export function LoginPage() {
     })
   }, [])
 
-  // Handle OIDC callback - detect ?oidc=success and fetch user data from cookie session
   const returnToParam = searchParams.get('return_to')
   const returnToPath =
     returnToParam && /^\/(portal|onboarding)(\/|$)/.test(returnToParam) ? returnToParam : ACADEMY_HOME
-  const oidcHandled = useRef(false)
 
+  // Ask the Academy API whether a Telegram bot is wired up before showing the widget.
   useEffect(() => {
-    const oidcSuccess = searchParams.get('oidc') === 'success'
-    const oidcError = searchParams.get('error')
-    if (!oidcSuccess && !oidcError) return
-    // StrictMode re-runs effects in dev, and the query params outlive the handler,
-    // so the session exchange must be claimed exactly once.
-    if (oidcHandled.current) return
-    oidcHandled.current = true
-
-    if (oidcError) {
-      setError(
-        oidcError === 'INVALID_STATE'
-          ? 'Your Telegram session expired. Please try signing in again.'
-          : oidcError === 'MISSING_CODE'
-            ? 'Telegram did not complete the sign-in. Please try again.'
-            : oidcError === 'CONFIG_ERROR'
-              ? 'Telegram sign-in is unavailable right now. Please use email and password.'
-              : 'Telegram sign-in failed. Please try again or use email and password.',
-      )
-      setMode('main')
-      navigate('/login', { replace: true })
-      return
-    }
-
-    setIsLogin(true)
-    refresh()
-      .then((user) => {
-        if (user) navigate(returnToPath, { replace: true })
-        else {
-          setError('Failed to complete sign in. Please try again.')
-          setIsLogin(false)
-          navigate('/login', { replace: true })
-        }
+    let cancelled = false
+    api
+      .get<{ enabled: boolean; botUsername: string | null }>('/v1/auth/telegram-config')
+      .then((cfg) => {
+        if (!cancelled && cfg?.enabled && cfg.botUsername) setTelegramBot(cfg.botUsername)
       })
       .catch(() => {
-        setError('Failed to complete sign in. Please try again.')
-        setIsLogin(false)
-        navigate('/login', { replace: true })
+        /* no Telegram here — email and password stay available */
       })
-  }, [searchParams, navigate, returnToPath, refresh])
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
-  const handleOidcLogin = () => {
-    const params = new URLSearchParams({ app: 'academy', return_to: returnToPath })
-    window.location.href = `${AUTH_API_ORIGIN}/api/auth/telegram-oidc/authorize?${params.toString()}`
-  }
+  // Telegram Login Widget: the bot posts the signed payload straight to our callback, so
+  // there is no redirect and no cross-host state to carry.
+  useEffect(() => {
+    if (!telegramBot || !widgetRef.current) return
+    const host = widgetRef.current
+    ;(window as unknown as { onTelegramAuth?: (user: TelegramWidgetUser) => void }).onTelegramAuth = (
+      user
+    ) => {
+      setIsLogin(true)
+      api
+        .post<{ token: string }>('/v1/auth/telegram', user)
+        .then(() => refresh())
+        .then((profile) => {
+          if (profile) navigate(returnToPath, { replace: true })
+          else setError('Telegram sign-in did not complete. Try email and password.')
+        })
+        .catch((err: Error) => setError(err.message || 'Telegram sign-in failed.'))
+        .finally(() => setIsLogin(false))
+    }
+    const script = document.createElement('script')
+    script.async = true
+    script.src = 'https://telegram.org/js/telegram-widget.js?22'
+    script.setAttribute('data-telegram-login', telegramBot)
+    script.setAttribute('data-size', 'large')
+    script.setAttribute('data-radius', '24')
+    script.setAttribute('data-userpic', 'false')
+    script.setAttribute('data-request-access', 'write')
+    script.setAttribute('data-onauth', 'onTelegramAuth(user)')
+    host.appendChild(script)
+    return () => {
+      host.innerHTML = ''
+      delete (window as unknown as { onTelegramAuth?: unknown }).onTelegramAuth
+    }
+  }, [telegramBot, navigate, refresh, returnToPath])
 
   const handleEmailRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    if (!fullName.trim()) { setError('Enter your full name'); return }
     if (password !== confirmPassword) { setError('Passwords do not match'); return }
     if (password.length < 8 || !/\d/.test(password)) { setError('Password must be at least 8 characters and contain a number'); return }
-    const handle = telegramUsername.replace(/^@/, '').trim()
-    if (!handle) { setError('Telegram @username is required to finish registration'); return }
 
     setIsLogin(true)
     try {
-      // aegisbot: register is a pending two-step flow. Body is snake_case and
-      // telegram_username must already exist in the users table. Nothing is
-      // persisted until verify-email succeeds. The code is DM'd on Telegram.
-      const res = await api.post<{ ok: true; message?: string }>('/auth/register', {
+      // The Academy's own sign-up: it writes to the Academy database and mails the
+      // verification code through Mailjet. Telegram is optional here, not a prerequisite.
+      await api.post<{ userId: string }>('/v1/auth/register', {
         email,
         password,
-        telegram_username: handle,
+        fullName: fullName.trim(),
+        telegramUsername: telegramUsername.replace(/^@/, '').trim() || undefined,
       })
-      setOtpNotice(res.message || `Enter the 6-digit code sent to @${handle} on Telegram.`)
+      setOtpNotice('')
       setMode('email-verify')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed')
@@ -126,14 +144,22 @@ export function LoginPage() {
     setError('')
     setIsLogin(true)
     try {
-      // aegisbot returns { ok, user } and sets the session via HttpOnly cookie —
-      // no token in the body. Re-read /me through the shared cookie to hydrate.
-      await api.post('/auth/login', { email, password })
+      // POST /v1/auth/login sets the Academy's HttpOnly session cookie; hydrating through
+      // refresh() reads it back and is the proof that the session actually took.
+      await api.post('/v1/auth/login', { email, password })
       const user = await refresh()
       if (!user) throw new Error('Signed in but could not load your profile.')
       navigate(returnToPath)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
+      const apiErr = err as Error & { code?: string }
+      if (apiErr.code === 'PASSWORD_NOT_SET') {
+        // Seeded and bridge-provisioned accounts exist without a password. The reset OTP
+        // is what creates one, so route straight there instead of showing a dead end.
+        setMode('email-forgot')
+        setError('')
+      } else {
+        setError(apiErr.message || 'Login failed')
+      }
     } finally {
       setIsLogin(false)
     }
@@ -146,7 +172,7 @@ export function LoginPage() {
 
     setIsLogin(true)
     try {
-      await api.post('/auth/verify-email', { email, code: emailCode })
+      await api.post('/v1/auth/verify-email', { email, code: emailCode })
       const user = await refresh()
       if (!user) throw new Error('Email verified but sign-in did not complete. Try signing in.')
       navigate(returnToPath)
@@ -162,7 +188,7 @@ export function LoginPage() {
     setError('')
     setIsLogin(true)
     try {
-      await api.post('/auth/password-reset/request', { email })
+      await api.post('/v1/auth/forgot-password', { email })
       setMode('email-reset')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed')
@@ -179,8 +205,7 @@ export function LoginPage() {
 
     setIsLogin(true)
     try {
-      // aegisbot confirm endpoint uses snake_case new_password.
-      await api.post('/auth/password-reset/confirm', { email, code: resetCode, new_password: newPassword })
+      await api.post('/v1/auth/reset-password', { email, code: resetCode, newPassword })
       setMode('email-signin')
       setPassword(newPassword)
       setError('')
@@ -249,16 +274,13 @@ export function LoginPage() {
             {/* ── Main Mode ─────────────────────────────────────────────── */}
             {mode === 'main' && (
               <>
-                <button
-                  onClick={handleOidcLogin}
-                  className="login-reveal-up flex w-full items-center justify-center gap-3 rounded-full py-3.5 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(43,180,240,0.3)]"
-                  style={{ animationDelay: '240ms', background: 'linear-gradient(135deg, #2AABEE 0%, #229ED3 100%)', color: '#fff' }}
-                >
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
-                  </svg>
-                  Sign in with Telegram <ArrowRight className="h-4 w-4" />
-                </button>
+                {telegramBot ? (
+                  <div ref={widgetRef} className="login-reveal-up flex justify-center" style={{ animationDelay: '240ms' }} />
+                ) : (
+                  <div className="login-reveal-up mb-1 text-center text-[11px] text-[#93A29B]" style={{ animationDelay: '240ms' }}>
+                    Sign in with your email and password.
+                  </div>
+                )}
 
                 <div className="login-reveal-up mt-6" style={{ animationDelay: '320ms' }}>
                   <div className="flex items-center gap-3 mb-4">
@@ -290,7 +312,7 @@ export function LoginPage() {
                   <div className="flex items-start gap-2">
                     <Shield className="h-4 w-4 text-[#18b76b] mt-0.5 shrink-0" />
                     <p className="text-xs text-[#93A29B]">
-                      New here? Start a <span className="text-[#34d399] font-semibold">free trial</span> after signing in — get live signals delivered to your Telegram.
+                      Your Academy account lives on <span className="text-[#34d399] font-semibold">academy.achizzyfx.com</span> — courses, XP and progress are managed here, independent of the signals desk.
                     </p>
                   </div>
                 </div>
@@ -323,7 +345,7 @@ export function LoginPage() {
                     <div>
                       <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Reset Code</label>
                       <input type="text" value={resetCode} onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" maxLength={6} className={`${inputClass} text-center font-mono text-lg tracking-[0.5em]`} required />
-                      <p className="text-[11px] text-[#93A29B] mt-1.5">Sent to your Telegram DM and {email || 'your email'}.</p>
+                      <p className="text-[11px] text-[#93A29B] mt-1.5">Sent to {email || 'your email'}.</p>
                     </div>
                     <div>
                       <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">New Password</label>
@@ -348,13 +370,16 @@ export function LoginPage() {
                 <h3 className="text-lg font-bold text-white">Create Account</h3>
 
                 <div>
+                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Full name</label>
+                  <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your name" className={inputClass} required />
+                </div>
+                <div>
                   <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Email</label>
                   <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Telegram @username</label>
-                  <input type="text" value={telegramUsername} onChange={(e) => setTelegramUsername(e.target.value)} placeholder="@your_username" className={inputClass} required />
-                  <p className="text-[11px] text-[#93A29B] mt-1.5">Enter the 6-digit code we send to that handle on Telegram to finish creating your account.</p>
+                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Telegram @username <span className="text-[#93A29B]/60">(optional)</span></label>
+                  <input type="text" value={telegramUsername} onChange={(e) => setTelegramUsername(e.target.value)} placeholder="@your_username" className={inputClass} />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Password</label>
@@ -378,9 +403,9 @@ export function LoginPage() {
             {/* ── Email Verify ──────────────────────────────────────────── */}
             {mode === 'email-verify' && (
               <form onSubmit={handleVerifyEmail} className="space-y-4">
-                <h3 className="text-lg font-bold text-white">Confirm Your Telegram</h3>
+                <h3 className="text-lg font-bold text-white">Confirm Your Email</h3>
                 <p className="text-sm text-[#93A29B] text-center leading-relaxed">
-                  {otpNotice || <>Enter the 6-digit code sent to <span className="text-white font-medium">@{telegramUsername.replace(/^@/, '')}</span> on Telegram.</>}
+                  {otpNotice || <>Enter the 6-digit code we emailed to <span className="text-white font-medium">{email || 'your address'}</span>.</>}
                 </p>
 
                 <div>

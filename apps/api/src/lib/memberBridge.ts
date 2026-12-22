@@ -1,22 +1,28 @@
 /**
- * Identity bridge between the main site (achizzyfx.com, "aegisbot") and this API.
+ * Member resolution for the Academy API.
  *
- * Billing and member identity live on the main site. This service owns the LMS.
- * A member who signs in on achizzyfx.com gets an HttpOnly `aegis_session` cookie
- * scoped to .achizzyfx.com, so academy.achizzyfx.com receives it too. Rather than
- * mint a second session (which would outlive a revocation on the main site), every
- * LMS request verifies that cookie against the main site and maps it onto a local
- * user row. Revoking or expiring the main session therefore cuts academy access on
- * the next cache refresh instead of after a JWT expiry.
+ * The Academy is its own identity provider: a session is an `academy_session` cookie (or
+ * a bearer token on the mobile clients) signed by this service and backed by its own
+ * Postgres `users` table. That path is tried first and is all that is needed in normal
+ * operation.
+ *
+ * `provisionMember`/`verifyWebSession` remain for the legacy main-site bridge, which let
+ * achizzyfx.com sessions unlock the LMS. It costs a cross-service dependency — the portal
+ * could not sign anyone in while the main site was unhealthy — so it is now opt-in via
+ * `AUTH_BRIDGE_ENABLED=true` and always evaluated last.
  */
 
 import { createHash } from "node:crypto";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { db, schema } from "../db/index.js";
+import { readAccessToken } from "./session.js";
 
 const AUTH_API_BASE = (process.env.AUTH_API_BASE || "https://achizzyfx.com").replace(/\/+$/, "");
 const SESSION_COOKIE = "aegis_session";
+
+/** Cross-service SSO against achizzyfx.com. Off by default; the Academy stands alone. */
+const BRIDGE_ENABLED = process.env.AUTH_BRIDGE_ENABLED === "true";
 
 const CACHE_TTL_MS = Number(process.env.MEMBER_CACHE_TTL_MS || 45_000);
 const NEGATIVE_CACHE_TTL_MS = 10_000;
@@ -193,8 +199,8 @@ export async function provisionMember(member: WebMember): Promise<string | null>
   }
 }
 
-/** Paid Academy access for a session that came from a locally signed-in JWT. */
-async function localAcademyActive(userId: string, tier: string): Promise<boolean> {
+/** Paid Academy access for a locally signed-in member. */
+export async function localAcademyActive(userId: string, tier: string): Promise<boolean> {
   if (tier && tier !== "FREE_FOUNDATION") return true;
   const [grant] = await db
     .select({ id: schema.entitlementGrants.id })
@@ -212,13 +218,39 @@ async function localAcademyActive(userId: string, tier: string): Promise<boolean
 
 /**
  * Resolves the member for this request, or null when nobody is signed in.
- * The shared cookie wins over a bearer token: it carries live entitlements and
- * reflects a logout on the main site immediately.
+ *
+ * The Academy's own session is authoritative. The main-site bridge runs only when
+ * explicitly enabled and only after it, so a local sign-in can never be overridden by a
+ * stale `aegis_session` a browser still holds for the parent domain.
  */
 export async function resolveMember(request: FastifyRequest): Promise<MemberContext | null> {
-  const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+  const token = readAccessToken(request);
   if (token) {
-    const member = await verifyWebSession(token);
+    try {
+      const payload = request.server.jwt.verify<{ userId: string; email: string; role: string }>(token);
+      const local = await db.query.users.findFirst({ where: eq(schema.users.id, payload.userId) });
+      if (local) {
+        return {
+          userId: local.id,
+          email: local.email,
+          fullName: local.fullName,
+          role: local.role,
+          tier: local.tier,
+          telegramUserId: local.telegramUserId,
+          academyActive: await localAcademyActive(local.id, local.tier),
+          via: "jwt",
+        };
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  if (!BRIDGE_ENABLED) return null;
+
+  const legacy = readCookie(request.headers.cookie, SESSION_COOKIE);
+  if (legacy) {
+    const member = await verifyWebSession(legacy);
     if (member) {
       const userId = await provisionMember(member);
       if (userId) {
@@ -239,41 +271,19 @@ export async function resolveMember(request: FastifyRequest): Promise<MemberCont
     }
   }
 
-  const auth = request.headers.authorization;
-  if (auth && /^Bearer\s+/i.test(auth)) {
-    try {
-      const payload = await request.jwtVerify<{ userId: string; email: string; role: string }>();
-      const local = await db.query.users.findFirst({ where: eq(schema.users.id, payload.userId) });
-      if (local) {
-        return {
-          userId: local.id,
-          email: local.email,
-          fullName: local.fullName,
-          role: local.role,
-          tier: local.tier,
-          telegramUserId: local.telegramUserId,
-          academyActive: await localAcademyActive(local.id, local.tier),
-          via: "jwt",
-        };
-      }
-    } catch {
-      return null;
-    }
-  }
-
   return null;
 }
 
 /**
  * Pre-handler: attaches `request.member` or answers 401.
- * A 401 (rather than 403) tells the portal to send the visitor to sign-in.
+ * The 401 points at the Academy's own sign-in page, not the main site.
  */
 export async function requireMember(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const member = await resolveMember(request);
   if (!member) {
     await reply.status(401).send({
-      error: { code: "UNAUTHORIZED", message: "Sign in on achizzyfx.com to open the Academy portal." },
-      login_url: `${AUTH_API_BASE}/auth/login`,
+      error: { code: "UNAUTHORIZED", message: "Sign in to open the Academy portal." },
+      login_url: "/login",
     });
     return;
   }

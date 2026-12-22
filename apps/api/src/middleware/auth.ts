@@ -1,6 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import { db, schema } from "../db/index.js";
 import { eq, and } from "drizzle-orm";
+import { readAccessToken } from "../lib/session.js";
 
 export interface JwtPayload {
   userId: string;
@@ -8,9 +9,21 @@ export interface JwtPayload {
   role: "STUDENT" | "INSTRUCTOR" | "ADMIN";
 }
 
+/**
+ * Accepts either an `Authorization: Bearer` token (the Android/iOS clients) or the
+ * Academy's own HttpOnly `academy_session` cookie (the web portal). Both carry the same
+ * signed JWT, so a member who signs in on one surface is authenticated on the other
+ * without any second identity provider.
+ */
 export async function authenticateJwt(request: FastifyRequest, reply: FastifyReply) {
+  const token = readAccessToken(request);
+  if (!token) {
+    return reply.status(401).send({ error: "Unauthorized", message: "Sign in to continue." });
+  }
   try {
-    const payload = await request.jwtVerify<JwtPayload>();
+    // Verified explicitly rather than via request.jwtVerify() so the same handler can read
+    // the token from either the Authorization header or the session cookie.
+    const payload = request.server.jwt.verify<JwtPayload>(token);
     (request as any).user = payload;
   } catch (err) {
     return reply.status(401).send({ error: "Unauthorized", message: "Invalid or expired JWT token." });

@@ -1,4 +1,4 @@
-import { FastifyInstance } from "fastify";
+import { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { db, schema } from "../db/index.js";
 import { eq, and, sql } from "drizzle-orm";
@@ -11,7 +11,58 @@ import {
   safeCompareOtp,
   generateRandomPassword,
 } from "../crypto.js";
-import { sendOtpEmail, sendWelcomeEmail, sendAutoPasswordEmail } from "../email.js";
+import { sendOtpEmail, sendWelcomeEmail, sendAutoPasswordEmail, isEmailConfigured } from "../email.js";
+import { clearSessionCookie, setSessionCookie } from "../lib/session.js";
+import { localAcademyActive } from "../lib/memberBridge.js";
+
+/**
+ * Signs the Academy's own 30-day token and attaches it as an HttpOnly cookie, so the web
+ * portal is authenticated without any dependency on achizzyfx.com. The same string is
+ * returned in the body for the Android/iOS clients, which keep sending it as a bearer.
+ */
+function issueSession(
+  fastify: FastifyInstance,
+  reply: FastifyReply,
+  user: { id: string; email: string; role: string }
+): string {
+  const token = fastify.jwt.sign(
+    { userId: user.id, email: user.email, role: user.role },
+    { expiresIn: "30d" }
+  );
+  setSessionCookie(reply, token);
+  return token;
+}
+
+function profilePayload(user: {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  tier: string;
+  ibVerified: boolean;
+  telegramLinked: boolean;
+  telegramUserId: number | null;
+  telegramUsername: string | null;
+  emailVerifiedAt: Date | null;
+  passwordHash: string | null;
+}) {
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    role: user.role,
+    tier: user.tier,
+    ibVerified: user.ibVerified,
+    telegramLinked: user.telegramLinked,
+    telegramUserId: user.telegramUserId,
+    telegramUsername: user.telegramUsername,
+    emailVerified: !!user.emailVerifiedAt,
+    // Members provisioned through the legacy main-site bridge have no local password yet;
+    // the portal uses this to offer "set a password" instead of a failed sign-in.
+    hasPassword: !!user.passwordHash,
+  };
+}
+
 
 function verifyTelegramAuth(data: Record<string, string>, botToken: string): boolean {
   const { hash, ...fields } = data;
@@ -145,23 +196,11 @@ export async function authRoutes(fastify: FastifyInstance) {
       await db.update(schema.users).set(updates).where(eq(schema.users.id, user.id));
     }
 
-    const token = fastify.jwt.sign(
-      { userId: user.id, email: user.email, role: user.role },
-      { expiresIn: "30d" }
-    );
+    const token = issueSession(fastify, reply, user);
 
     return reply.send({
       token,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-        tier: user.tier,
-        ibVerified: user.ibVerified,
-        telegramLinked: user.telegramLinked,
-        emailVerified: !!user.emailVerifiedAt,
-      }
+      user: profilePayload(user),
     });
   });
 
@@ -185,6 +224,14 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     const { email, password, fullName, telegramUsername } = parsed.data;
     const normalizedEmail = email.toLowerCase();
+
+    // Registration ends in an email OTP. Without Mailjet the account would be created and
+    // then be unreachable, so refuse before writing anything.
+    if (!isEmailConfigured()) {
+      return reply.status(503).send({
+        error: { code: "EMAIL_NOT_CONFIGURED", message: "Email delivery is not configured — sign-up is temporarily unavailable." },
+      });
+    }
 
     const existing = await db.query.users.findFirst({
       where: sql`LOWER(${schema.users.email}) = ${normalizedEmail}`
@@ -264,12 +311,9 @@ export async function authRoutes(fastify: FastifyInstance) {
         .set({ emailVerifiedAt: new Date() })
         .where(eq(schema.users.id, user.id));
 
-      const token = fastify.jwt.sign(
-        { userId: user.id, email: user.email, role: user.role },
-        { expiresIn: "30d" }
-      );
+      const token = issueSession(fastify, reply, user);
 
-      return reply.send({ token, user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role, tier: user.tier, emailVerified: true } });
+      return reply.send({ token, user: profilePayload(user) });
     }
 
     await db.update(schema.users)
@@ -279,15 +323,9 @@ export async function authRoutes(fastify: FastifyInstance) {
     const user = await db.query.users.findFirst({ where: eq(schema.users.id, userId) });
     if (!user) return reply.status(404).send({ error: "User not found" });
 
-    const token = fastify.jwt.sign(
-      { userId: user.id, email: user.email, role: user.role },
-      { expiresIn: "30d" }
-    );
+    const token = issueSession(fastify, reply, user);
 
-    return reply.send({
-      token,
-      user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role, tier: user.tier, emailVerified: true }
-    });
+    return reply.send({ token, user: profilePayload(user) });
   });
 
   // ─── Email + Password Login ────────────────────────────────────────────────
@@ -311,8 +349,19 @@ export async function authRoutes(fastify: FastifyInstance) {
       where: sql`LOWER(${schema.users.email}) = ${normalizedEmail}`
     });
 
-    if (!user || !user.passwordHash) {
+    if (!user) {
       return reply.status(401).send({ error: "Invalid email or password" });
+    }
+
+    // Accounts created by the legacy main-site bridge or by seeding have no local
+    // password. Saying "invalid credentials" here sends people into a retry loop
+    // instead of the one flow that can actually fix it.
+    if (!user.passwordHash) {
+      return reply.status(401).send({
+        error: "No password is set on this account yet.",
+        code: "PASSWORD_NOT_SET",
+        requiresPasswordSetup: true,
+      });
     }
 
     const valid = await verifyPassword(password, user.passwordHash);
@@ -320,24 +369,9 @@ export async function authRoutes(fastify: FastifyInstance) {
       return reply.status(401).send({ error: "Invalid email or password" });
     }
 
-    const token = fastify.jwt.sign(
-      { userId: user.id, email: user.email, role: user.role },
-      { expiresIn: "30d" }
-    );
+    const token = issueSession(fastify, reply, user);
 
-    return reply.send({
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        role: user.role,
-        tier: user.tier,
-        ibVerified: user.ibVerified,
-        telegramLinked: user.telegramLinked,
-        emailVerified: !!user.emailVerifiedAt,
-      }
-    });
+    return reply.send({ token, user: profilePayload(user) });
   });
 
   // ─── Forgot Password — Request Reset Code ──────────────────────────────────
@@ -359,10 +393,12 @@ export async function authRoutes(fastify: FastifyInstance) {
       where: sql`LOWER(${schema.users.email}) = ${normalizedEmail}`
     });
 
-    if (!user || !user.passwordHash) {
+    if (!user) {
       return reply.send({ message: "If that email is registered, a reset code has been sent." });
     }
 
+    // An account with no password_hash is exactly the case that needs this endpoint: the
+    // reset OTP proves mailbox control, so it doubles as first-time password setup.
     const code = await createOtpRecord(normalizedEmail, "RESET_PASSWORD", user.id);
     await sendOtpEmail(normalizedEmail, code, "RESET_PASSWORD");
 
@@ -522,6 +558,8 @@ export async function authRoutes(fastify: FastifyInstance) {
   });
 
   // ─── Get Current User ──────────────────────────────────────────────────────
+  // Reads the Academy's own cookie or bearer token — never achizzyfx.com. This is the
+  // single call academy-web makes to decide whether a visitor is signed in.
   fastify.get("/api/v1/auth/me", {
     preHandler: [fastify.authenticateJwt]
   }, async (request, reply) => {
@@ -530,15 +568,27 @@ export async function authRoutes(fastify: FastifyInstance) {
     if (!user) return reply.status(404).send({ error: "User not found" });
 
     return reply.send({
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role,
-      tier: user.tier,
-      ibVerified: user.ibVerified,
-      telegramLinked: user.telegramLinked,
-      telegramUsername: user.telegramUsername,
-      emailVerified: !!user.emailVerifiedAt,
+      ...profilePayload(user),
+      academy_active: await localAcademyActive(user.id, user.role === "ADMIN" ? "" : user.tier),
+      is_admin: user.role === "ADMIN" || user.role === "INSTRUCTOR",
+    });
+  });
+
+  // ─── Sign Out ──────────────────────────────────────────────────────────────
+  fastify.post("/api/v1/auth/logout", async (_request, reply) => {
+    clearSessionCookie(reply);
+    return reply.send({ ok: true });
+  });
+
+  // ─── Telegram widget configuration ─────────────────────────────────────────
+  // Runtime rather than a VITE_ build-time constant: enabling or disabling Telegram
+  // sign-in must not require rebuilding the SPA.
+  fastify.get("/api/v1/auth/telegram-config", async (_request, reply) => {
+    const botUsername = process.env.TELEGRAM_BOT_USERNAME || "";
+    const botToken = process.env.TELEGRAM_BOT_TOKEN || "";
+    return reply.send({
+      enabled: Boolean(botUsername && botToken),
+      botUsername: botUsername || null,
     });
   });
 }

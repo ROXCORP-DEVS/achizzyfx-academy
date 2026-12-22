@@ -9,8 +9,8 @@ const PORT = process.env.PORT || 3000
 const DIST = path.join(__dirname, 'dist')
 
 // Two upstreams share the /api namespace:
-//   /api/v1  → this academy's own Fastify API (LMS: curriculum, lessons, progress)
-//   /api/*   → the shared auth + billing host, which owns sessions and entitlements
+//   /api/v1  → this academy's own Fastify API (identity, LMS: curriculum, lessons, progress)
+//   /api/*   → the main site, for the signals/trial/billing surfaces it still owns
 const API_PROXY_TARGET = process.env.API_PROXY_TARGET || 'https://achizzyfx.com'
 const LMS_PROXY_TARGET = process.env.LMS_PROXY_TARGET || 'https://achizzyfx-api-production.up.railway.app'
 
@@ -41,10 +41,10 @@ app.use((req, res, next) => {
   return (req.url.startsWith('/api/v1') ? lms : auth)(req, res, next)
 })
 
-// No cookieDomainRewrite or cookie handling on either rule: the auth API sets
-// aegis_session with Domain=.achizzyfx.com so the main site and this portal share one
-// session, and the LMS API verifies that same cookie to identify the member. Stripping
-// it would leave the LMS anonymous; rewriting it would break the shared sign-in.
+// No cookieDomainRewrite on either rule, deliberately. The Academy API sets `academy_session`
+// with no Domain attribute, so the browser stores it host-only on academy.achizzyfx.com and it
+// is never sent to achizzyfx.com. Rewriting it onto the parent domain would silently undo that
+// isolation. The untouched pass-through is what keeps the two sessions separate.
 
 const INDEX = path.join(DIST, 'index.html')
 const NO_CACHE = 'no-cache, no-store, must-revalidate'

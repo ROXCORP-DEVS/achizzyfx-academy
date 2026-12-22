@@ -1,19 +1,38 @@
+/** Lets a route refuse to create an account it could never verify. */
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.MJ_APIKEY_PUBLIC && process.env.MJ_APIKEY_PRIVATE);
+}
+
 const MJ_API_URL = "https://api.mailjet.com/v3.1/send";
 
 interface SendEmailParams {
   to: string;
   subject: string;
   html: string;
+  /**
+   * When true, a missing credential or a rejected send throws instead of returning false.
+   * OTP delivery is the only way a member can complete registration or a password reset,
+   * so a silent failure there produces an account nobody can sign into. Marketing-style
+   * mail (welcome, auto-password) stays best-effort.
+   */
+  strict?: boolean;
 }
 
-async function sendEmail({ to, subject, html }: SendEmailParams): Promise<boolean> {
+async function sendEmail({ to, subject, html, strict = false }: SendEmailParams): Promise<boolean> {
   const apiKey = process.env.MJ_APIKEY_PUBLIC;
   const apiSecret = process.env.MJ_APIKEY_PRIVATE;
   const fromEmail = process.env.MAILJET_FROM_EMAIL || "noreply@achizzyfx.com";
   const fromName = process.env.MAILJET_FROM_NAME || "AchizzyFX Academy";
 
   if (!apiKey || !apiSecret) {
-    console.error("[email] Mailjet credentials missing — set MJ_APIKEY_PUBLIC and MJ_APIKEY_PRIVATE");
+    const message = "Mailjet credentials missing — set MJ_APIKEY_PUBLIC and MJ_APIKEY_PRIVATE";
+    console.error(`[email] ${message}`);
+    if (strict) {
+      throw Object.assign(new Error("Email delivery is not configured on this service."), {
+        statusCode: 503,
+        code: "EMAIL_NOT_CONFIGURED",
+      });
+    }
     return false;
   }
 
@@ -38,11 +57,24 @@ async function sendEmail({ to, subject, html }: SendEmailParams): Promise<boolea
     if (!res.ok) {
       const body = await res.text();
       console.error(`[email] Mailjet error ${res.status}: ${body}`);
+      if (strict) {
+        throw Object.assign(new Error("The mail provider rejected this message. Try again shortly."), {
+          statusCode: 502,
+          code: "EMAIL_SEND_FAILED",
+        });
+      }
       return false;
     }
     return true;
   } catch (err) {
+    if (strict && (err as { statusCode?: number }).statusCode) throw err;
     console.error("[email] Send failed:", err);
+    if (strict) {
+      throw Object.assign(new Error("The mail provider is unreachable. Try again shortly."), {
+        statusCode: 502,
+        code: "EMAIL_SEND_FAILED",
+      });
+    }
     return false;
   }
 }
@@ -55,6 +87,7 @@ export async function sendOtpEmail(email: string, code: string, purpose: string)
 
   return sendEmail({
     to: email,
+    strict: true,
     subject: `${code} — ${purposeLabel}`,
     html: `
       <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;background:#0a1410;color:#e0e0e0;padding:32px;border-radius:12px">

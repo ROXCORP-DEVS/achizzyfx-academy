@@ -1,8 +1,8 @@
 const API_BASE = '/api'
 
-// Telegram OIDC must run first-party on the auth API host: Telegram returns the
-// browser to that host's /callback, so the state/PKCE cookies have to live there.
-// Navigating through this app's own /api proxy would split them across hosts.
+// Auth and LMS are one service now: everything under /api/v1 is this Academy's own Fastify
+// API, which owns its users table and mints its own session cookie. The main site origin is
+// kept only for the signals/billing surfaces that still live there.
 export const AUTH_API_ORIGIN = 'https://achizzyfx.com'
 
 class ApiError extends Error {
@@ -18,8 +18,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...((options.headers as Record<string, string>) || {}),
   }
 
-  // Session identity lives entirely in the HttpOnly aegis_session cookie that the
-  // auth host scopes to .achizzyfx.com; there is no bearer token to attach.
+  // Identity lives in the Academy's own HttpOnly `academy_session` cookie, which the
+  // /api/v1 proxy forwards to the API. Same-origin, so this only has to say "send it".
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
@@ -30,7 +30,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new ApiError(res.status, body.message || body.error?.message || `Request failed: ${res.status}`, body.error?.code || body.error)
+    // This API uses two shapes: routes under /api/v1 return `error` as a plain string, while
+    // the member bridge returns `error: { code, message }`. Accept both, and keep the code so
+    // callers can branch on e.g. PASSWORD_NOT_SET.
+    const detail =
+      (typeof body?.error === 'string' && body.error) ||
+      body?.error?.message ||
+      body?.message ||
+      `Request failed: ${res.status}`
+    const code = (typeof body?.error === 'object' && body?.error?.code) || body?.code
+    throw new ApiError(res.status, detail, code)
   }
   return body
 }

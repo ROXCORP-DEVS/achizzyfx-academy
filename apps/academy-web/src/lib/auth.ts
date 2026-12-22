@@ -106,6 +106,67 @@ const TIER_MAP: Record<AccessTier, string> = {
   full: 'ELITE_DESK',
 }
 
+// ── Academy's own identity: GET /api/v1/auth/me ─────────────────────────
+// This is the authoritative sign-in signal. It is served by this repo's Fastify API
+// against its own Postgres and its own `academy_session` cookie, so the portal works even
+// when achizzyfx.com is unreachable.
+export interface AcademyMe {
+  id: string
+  email: string
+  fullName: string
+  role: string
+  tier: string
+  ibVerified: boolean
+  telegramLinked: boolean
+  telegramUserId: number | null
+  telegramUsername: string | null
+  emailVerified: boolean
+  hasPassword: boolean
+  academy_active: boolean
+  is_admin: boolean
+}
+
+const TIER_TO_ACCESS: Record<string, AccessTier> = {
+  FREE_FOUNDATION: 'unverified',
+  IB_PRO: 'ib_verified',
+  ELITE_DESK: 'full',
+}
+
+export function normalizeAcademyMe(me: AcademyMe): AcademyUser {
+  const [firstName, ...rest] = (me.fullName || '').split(' ').filter(Boolean)
+  return {
+    id: me.id,
+    email: me.email,
+    fullName: me.fullName || null,
+    first_name: firstName ?? null,
+    last_name: rest.join(' ') || null,
+    username: me.telegramUsername,
+    photo_url: null,
+    telegram_user_id: me.telegramUserId,
+    telegramUsername: me.telegramUsername,
+    telegramLinked: me.telegramLinked,
+    access_tier: TIER_TO_ACCESS[me.tier] ?? 'unverified',
+    tier: me.tier,
+    ibVerified: me.ibVerified,
+    autoTrade: me.tier === 'ELITE_DESK',
+    academyActive: me.academy_active,
+    unlimited: me.is_admin,
+    isAdmin: me.is_admin,
+    entitlements: {
+      ib_verified: me.ibVerified,
+      auto_trade: me.tier === 'ELITE_DESK',
+      academy: me.academy_active,
+      unlimited: me.is_admin,
+      grants: [],
+    },
+    trial: { status: 'NONE', trials_left: 0, signals_received: 0, limit: 0 },
+    subscription: null,
+    exness: null,
+    autotrade: null,
+    gated_features: me.academy_active ? [] : ['academy'],
+  }
+}
+
 export function normalizeMe(me: MeResponse): AcademyUser {
   const u = me.user ?? ({} as MeUser)
   const e = me.entitlements ?? EMPTY_ENTITLEMENTS
@@ -149,25 +210,46 @@ interface AuthState {
   logout: () => void
 }
 
-// The auth host (aegisbot) sets an HttpOnly aegis_session cookie on
-// Domain=.achizzyfx.com. academy.achizzyfx.com is a sibling subdomain, so the
-// browser replays it to this SPA's /api proxy and the LMS sees the same session.
-// That is why there is no bearer token here — the cookie IS the session.
+// The Academy authenticates itself: a successful sign-in leaves an HttpOnly
+// `academy_session` cookie scoped to this host (the /api/v1 proxy forwards it and the
+// API omits a Domain attribute). Nothing here needs a token in JavaScript, and nothing
+// here needs achizzyfx.com to be up.
 export const useAuth = create<AuthState>()((set, get) => ({
   user: null,
   isAuthenticated: false,
   isLoading: true,
 
   refresh: async () => {
+    let local: AcademyMe
     try {
-      const me = await api.get<MeResponse>('/me')
-      const user = normalizeMe(me)
-      set({ user, isAuthenticated: true, isLoading: false })
-      return user
+      local = await api.get<AcademyMe>('/v1/auth/me')
     } catch {
       set({ user: null, isAuthenticated: false, isLoading: false })
       return null
     }
+
+    const user = normalizeAcademyMe(local)
+
+    // Signals, trials, subscriptions and Exness linkage still belong to the main site.
+    // Reading them is an enrichment, never a precondition for entering the Academy.
+    try {
+      const me = await api.get<MeResponse>('/me')
+      const remote = normalizeMe(me)
+      Object.assign(user, {
+        photo_url: remote.photo_url ?? user.photo_url,
+        entitlements: remote.entitlements.grants.length ? remote.entitlements : user.entitlements,
+        trial: remote.trial,
+        subscription: remote.subscription,
+        exness: remote.exness,
+        autotrade: remote.autotrade,
+        academyActive: user.academyActive || remote.academyActive,
+      })
+    } catch {
+      // Main site unreachable or this member has no account there — the Academy desk still opens.
+    }
+
+    set({ user, isAuthenticated: true, isLoading: false })
+    return user
   },
 
   hydrate: async () => {
@@ -175,6 +257,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
   },
 
   logout: () => {
+    api.post('/v1/auth/logout').catch(() => {})
     api.post('/auth/logout').catch(() => {})
     set({ user: null, isAuthenticated: false })
   },
