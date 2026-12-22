@@ -24,9 +24,8 @@ export function DeskDashboard() {
 
   if (!user) return null
 
-  const tier = (user as any).access_tier || 'unverified'
-  const entitlements = (user as any).entitlements || {}
-  const hasFullAccess = entitlements.ib_verified || tier === 'full' || tier === 'ib_verified'
+  const tier = user.tier || 'unverified'
+  const hasFullAccess = user.ibVerified || user.tier === 'ELITE_DESK' || user.tier === 'IB_PRO'
 
   useEffect(() => {
     api.get<{ signals: Signal[] }>('/signals', { limit: '5' })
@@ -75,8 +74,8 @@ export function DeskDashboard() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" role="region" aria-label="Account status" aria-live="polite">
         <QuickStat icon={TrendingUp} label="Signals" value={tier === 'unverified' ? 'Limited' : 'Full'} color={tier !== 'unverified' ? '#18b76b' : '#93A29B'} href="/portal/signals" />
-        <QuickStat icon={Bot} label="Auto-Trade" value={entitlements.auto_trade ? 'Active' : 'Locked'} color={entitlements.auto_trade ? '#18b76b' : '#93A29B'} href="/portal/autotrade" />
-        <QuickStat icon={Shield} label="Exness IB" value={entitlements.ib_verified ? 'Verified' : 'Not linked'} color={entitlements.ib_verified ? '#18b76b' : '#93A29B'} href="/portal/account" />
+        <QuickStat icon={Bot} label="Auto-Trade" value={user.autoTrade ? 'Active' : 'Locked'} color={user.autoTrade ? '#18b76b' : '#93A29B'} href="/portal/autotrade" />
+        <QuickStat icon={Shield} label="Exness IB" value={user.ibVerified ? 'Verified' : 'Not linked'} color={user.ibVerified ? '#18b76b' : '#93A29B'} href="/portal/account" />
         <QuickStat icon={CreditCard} label="Tier" value={tier.replace(/_/g, ' ')} color={tier !== 'unverified' ? '#18b76b' : '#93A29B'} href="/portal/billing" />
       </div>
 

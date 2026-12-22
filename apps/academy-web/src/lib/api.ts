@@ -12,23 +12,18 @@ class ApiError extends Error {
   }
 }
 
-function getAuthHeaders(explicitToken?: string): Record<string, string> {
-  const token = explicitToken || (() => {
-    try { return localStorage.getItem('achizzyfx_academy_token') } catch { return null }
-  })()
-  return token ? { Authorization: `Bearer ${token}` } : {}
-}
-
-async function request<T>(path: string, options: RequestInit = {}, explicitToken?: string): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...getAuthHeaders(explicitToken),
     ...((options.headers as Record<string, string>) || {}),
   }
 
+  // Session identity lives entirely in the HttpOnly aegis_session cookie that the
+  // auth host scopes to .achizzyfx.com; there is no bearer token to attach.
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
+    credentials: 'include',
   })
 
   if (res.status === 204) return undefined as T
@@ -41,18 +36,18 @@ async function request<T>(path: string, options: RequestInit = {}, explicitToken
 }
 
 export const api = {
-  get: <T>(path: string, params?: Record<string, string | undefined>, token?: string) => {
+  get: <T>(path: string, params?: Record<string, string | undefined>) => {
     const url = new URL(`${API_BASE}${path}`, window.location.origin)
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined) url.searchParams.set(key, value)
       })
     }
-    return request<T>(url.pathname + url.search, {}, token)
+    return request<T>(url.pathname + url.search)
   },
 
-  post: <T>(path: string, body?: unknown, token?: string) =>
-    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }, token),
+  post: <T>(path: string, body?: unknown) =>
+    request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined }),
 
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PUT', body: body ? JSON.stringify(body) : undefined }),

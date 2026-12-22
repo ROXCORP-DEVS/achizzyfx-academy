@@ -12,7 +12,7 @@ const ACADEMY_HOME = '/portal/academy'
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { setAuth, setCookieAuth } = useAuth()
+  const { refresh } = useAuth()
 
   const [mode, setMode] = useState<AuthMode>('main')
   const [isLogin, setIsLogin] = useState(false)
@@ -21,11 +21,11 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [fullName, setFullName] = useState('')
   const [telegramUsername, setTelegramUsername] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
 
   const [emailCode, setEmailCode] = useState('')
+  const [otpNotice, setOtpNotice] = useState('')
   const [resetCode, setResetCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
 
@@ -73,21 +73,24 @@ export function LoginPage() {
     }
 
     setIsLogin(true)
-    api.get<any>('/me')
-      .then((data) => {
-        const user = { ...data.user, access_tier: data.access_tier, entitlements: data.entitlements, trial: data.trial }
-        setCookieAuth(user)
-        navigate(returnToPath, { replace: true })
+    refresh()
+      .then((user) => {
+        if (user) navigate(returnToPath, { replace: true })
+        else {
+          setError('Failed to complete sign in. Please try again.')
+          setIsLogin(false)
+          navigate('/login', { replace: true })
+        }
       })
       .catch(() => {
         setError('Failed to complete sign in. Please try again.')
         setIsLogin(false)
         navigate('/login', { replace: true })
       })
-  }, [searchParams, navigate, returnToPath, setCookieAuth])
+  }, [searchParams, navigate, returnToPath, refresh])
 
   const handleOidcLogin = () => {
-    const params = new URLSearchParams({ app: 'academy', return_to: ACADEMY_HOME })
+    const params = new URLSearchParams({ app: 'academy', return_to: returnToPath })
     window.location.href = `${AUTH_API_ORIGIN}/api/auth/telegram-oidc/authorize?${params.toString()}`
   }
 
@@ -95,11 +98,21 @@ export function LoginPage() {
     e.preventDefault()
     setError('')
     if (password !== confirmPassword) { setError('Passwords do not match'); return }
-    if (password.length < 8) { setError('Password must be at least 8 characters'); return }
+    if (password.length < 8 || !/\d/.test(password)) { setError('Password must be at least 8 characters and contain a number'); return }
+    const handle = telegramUsername.replace(/^@/, '').trim()
+    if (!handle) { setError('Telegram @username is required to finish registration'); return }
 
     setIsLogin(true)
     try {
-      await api.post('/auth/register', { email, password, fullName, telegramUsername: telegramUsername || undefined })
+      // aegisbot: register is a pending two-step flow. Body is snake_case and
+      // telegram_username must already exist in the users table. Nothing is
+      // persisted until verify-email succeeds. The code is DM'd on Telegram.
+      const res = await api.post<{ ok: true; message?: string }>('/auth/register', {
+        email,
+        password,
+        telegram_username: handle,
+      })
+      setOtpNotice(res.message || `Enter the 6-digit code sent to @${handle} on Telegram.`)
       setMode('email-verify')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed')
@@ -113,9 +126,12 @@ export function LoginPage() {
     setError('')
     setIsLogin(true)
     try {
-      const res = await api.post<{ token: string; user: any }>('/auth/login', { email, password })
-      setAuth(res.token, res.user)
-      navigate(ACADEMY_HOME)
+      // aegisbot returns { ok, user } and sets the session via HttpOnly cookie —
+      // no token in the body. Re-read /me through the shared cookie to hydrate.
+      await api.post('/auth/login', { email, password })
+      const user = await refresh()
+      if (!user) throw new Error('Signed in but could not load your profile.')
+      navigate(returnToPath)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
@@ -130,9 +146,10 @@ export function LoginPage() {
 
     setIsLogin(true)
     try {
-      const res = await api.post<{ token: string; user: any }>('/auth/verify-email', { email, code: emailCode })
-      setAuth(res.token, res.user)
-      navigate(ACADEMY_HOME)
+      await api.post('/auth/verify-email', { email, code: emailCode })
+      const user = await refresh()
+      if (!user) throw new Error('Email verified but sign-in did not complete. Try signing in.')
+      navigate(returnToPath)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed')
     } finally {
@@ -145,7 +162,7 @@ export function LoginPage() {
     setError('')
     setIsLogin(true)
     try {
-      await api.post('/auth/forgot-password', { email })
+      await api.post('/auth/password-reset/request', { email })
       setMode('email-reset')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Request failed')
@@ -158,11 +175,12 @@ export function LoginPage() {
     e.preventDefault()
     setError('')
     if (resetCode.length !== 6) { setError('Enter the 6-digit code'); return }
-    if (newPassword.length < 8) { setError('Password must be at least 8 characters'); return }
+    if (newPassword.length < 8 || !/\d/.test(newPassword)) { setError('Password must be at least 8 characters and contain a number'); return }
 
     setIsLogin(true)
     try {
-      await api.post('/auth/reset-password', { email, code: resetCode, newPassword })
+      // aegisbot confirm endpoint uses snake_case new_password.
+      await api.post('/auth/password-reset/confirm', { email, code: resetCode, new_password: newPassword })
       setMode('email-signin')
       setPassword(newPassword)
       setError('')
@@ -305,7 +323,7 @@ export function LoginPage() {
                     <div>
                       <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Reset Code</label>
                       <input type="text" value={resetCode} onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" maxLength={6} className={`${inputClass} text-center font-mono text-lg tracking-[0.5em]`} required />
-                      <p className="mt-1 text-[11px] text-[#93A29B]">Check your email for the 6-digit code</p>
+                      <p className="text-[11px] text-[#93A29B] mt-1.5">Sent to your Telegram DM and {email || 'your email'}.</p>
                     </div>
                     <div>
                       <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">New Password</label>
@@ -330,16 +348,13 @@ export function LoginPage() {
                 <h3 className="text-lg font-bold text-white">Create Account</h3>
 
                 <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Full Name</label>
-                  <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your name" className={inputClass} required />
-                </div>
-                <div>
                   <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Email</label>
                   <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Telegram @username (optional)</label>
-                  <input type="text" value={telegramUsername} onChange={(e) => setTelegramUsername(e.target.value)} placeholder="@your_username" className={inputClass} />
+                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Telegram @username</label>
+                  <input type="text" value={telegramUsername} onChange={(e) => setTelegramUsername(e.target.value)} placeholder="@your_username" className={inputClass} required />
+                  <p className="text-[11px] text-[#93A29B] mt-1.5">Enter the 6-digit code we send to that handle on Telegram to finish creating your account.</p>
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Password</label>
@@ -363,8 +378,10 @@ export function LoginPage() {
             {/* ── Email Verify ──────────────────────────────────────────── */}
             {mode === 'email-verify' && (
               <form onSubmit={handleVerifyEmail} className="space-y-4">
-                <h3 className="text-lg font-bold text-white">Verify Email</h3>
-                <p className="text-sm text-[#93A29B] text-center">Enter the 6-digit code sent to <span className="text-white font-medium">{email}</span></p>
+                <h3 className="text-lg font-bold text-white">Confirm Your Telegram</h3>
+                <p className="text-sm text-[#93A29B] text-center leading-relaxed">
+                  {otpNotice || <>Enter the 6-digit code sent to <span className="text-white font-medium">@{telegramUsername.replace(/^@/, '')}</span> on Telegram.</>}
+                </p>
 
                 <div>
                   <input type="text" value={emailCode} onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" maxLength={6} className={`${inputClass} text-center font-mono text-lg tracking-[0.5em]`} required />

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useEffect, lazy, Suspense } from 'react'
 import { useAuth } from '@/lib/auth'
 import { Toaster } from '@/components/ui/toaster'
@@ -21,6 +21,7 @@ const AcademyPage = lazy(() => import('@/pages/portal/AcademyPage').then(m => ({
 const CurriculumMap = lazy(() => import('@/pages/portal/CurriculumMap').then(m => ({ default: m.CurriculumMap })))
 const LessonPlayer = lazy(() => import('@/pages/portal/LessonPlayer').then(m => ({ default: m.LessonPlayer })))
 const AccountPage = lazy(() => import('@/pages/portal/AccountPage').then(m => ({ default: m.AccountPage })))
+const ToolkitHub = lazy(() => import('@/pages/portal/ToolkitHub').then(m => ({ default: m.ToolkitHub })))
 const AdminOverview = lazy(() => import('@/pages/admin/AdminOverview').then(m => ({ default: m.AdminOverview })))
 const AdminCourses = lazy(() => import('@/pages/admin/AdminCourses').then(m => ({ default: m.AdminCourses })))
 const AdminStudents = lazy(() => import('@/pages/admin/AdminStudents').then(m => ({ default: m.AdminStudents })))
@@ -29,8 +30,12 @@ const AdminAnalytics = lazy(() => import('@/pages/admin/AdminAnalytics').then(m 
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
+  const location = useLocation()
   if (isLoading) return <LoadingScreen />
-  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!isAuthenticated) {
+    const returnTo = `${location.pathname}${location.search}`
+    return <Navigate to={`/login?${new URLSearchParams({ return_to: returnTo })}`} replace />
+  }
   return <>{children}</>
 }
 
@@ -38,6 +43,8 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user, isLoading } = useAuth()
   if (isLoading) return <LoadingScreen />
   if (!isAuthenticated) return <Navigate to="/login" replace />
+  // Members must not reach the staff console; /me expresses staff as an 'admin' grant.
+  if (!user?.isAdmin) return <Navigate to="/portal" replace />
   return <>{children}</>
 }
 
@@ -84,6 +91,7 @@ export function App() {
           <Route path="/portal/billing" element={<BillingPage />} />
           <Route path="/portal/journal" element={<JournalPage />} />
           <Route path="/portal/academy" element={<AcademyPage />} />
+          <Route path="/portal/toolkit" element={<ToolkitHub />} />
           <Route path="/portal/academy/curriculum" element={<CurriculumMap />} />
           <Route path="/portal/academy/lesson/:slug" element={<LessonPlayer />} />
           <Route path="/portal/account" element={<AccountPage />} />

@@ -40,7 +40,7 @@ export function SignalsPage() {
 
   const deferredSignals = useDeferredValue(signals)
 
-  const hasAccess = (user as any)?.entitlements?.ib_verified || (user as any)?.entitlements?.auto_trade
+  const hasAccess = user?.ibVerified || user?.autoTrade
 
   useEffect(() => {
     loadSignals()

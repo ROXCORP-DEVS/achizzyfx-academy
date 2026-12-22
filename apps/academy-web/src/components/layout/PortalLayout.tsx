@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { useSidebar } from '@/stores/sidebarStore'
 import { useAuth } from '@/lib/auth'
 import {
-  LayoutDashboard, TrendingUp, Bot, CreditCard, BookOpen,
+  LayoutDashboard, TrendingUp, Bot, CreditCard, BookOpen, Calculator,
   Menu, ChevronLeft, X, ExternalLink, BarChart3, Home, User,
 } from 'lucide-react'
 import {
@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { key: 'autotrade', label: 'Auto-Trade', href: '/portal/autotrade', icon: Bot },
   { key: 'journal', label: 'Journal', href: '/portal/journal', icon: BarChart3 },
   { key: 'academy', label: 'Academy', href: '/portal/academy', icon: BookOpen },
+  { key: 'tools', label: 'Tools', href: '/portal/toolkit', icon: Calculator },
   { key: 'billing', label: 'Billing', href: '/portal/billing', icon: CreditCard },
 ]
 

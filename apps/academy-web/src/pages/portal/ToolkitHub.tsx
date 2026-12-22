@@ -62,17 +62,30 @@ export function ToolkitHub() {
           <div className="grid gap-4 md:grid-cols-3">
             <div>
               <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Account Balance ($)</label>
-              <input type="number" value={balance} onChange={(e) => setBalance(Number(e.target.value))} className="w-full rounded-lg border border-[#d4af37]/15 bg-white/[0.04] px-4 py-3 text-sm text-white focus:border-[#d4af37]/30 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40" />
+              <input type="number" min="1" step="1" value={balance} onChange={(e) => {
+                const value = e.currentTarget.valueAsNumber
+                if (Number.isFinite(value) && value > 0) setBalance(value)
+              }} className="w-full rounded-lg border border-[#d4af37]/15 bg-white/[0.04] px-4 py-3 text-sm text-white focus:border-[#d4af37]/30 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40" />
             </div>
             <div>
               <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Stop Loss (Pips)</label>
-              <input type="number" value={slPips} onChange={(e) => setSlPips(Number(e.target.value))} className="w-full rounded-lg border border-[#d4af37]/15 bg-white/[0.04] px-4 py-3 text-sm text-white focus:border-[#d4af37]/30 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40" />
+              <input type="number" min="1" step="1" value={slPips} onChange={(e) => {
+                const value = e.currentTarget.valueAsNumber
+                if (Number.isFinite(value) && value > 0) setSlPips(value)
+              }} className="w-full rounded-lg border border-[#d4af37]/15 bg-white/[0.04] px-4 py-3 text-sm text-white focus:border-[#d4af37]/30 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40" />
             </div>
             <div>
               <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Risk (%)</label>
-              <input type="number" value={riskPct} step={0.5} onChange={(e) => setRiskPct(Number(e.target.value))} className="w-full rounded-lg border border-[#d4af37]/15 bg-white/[0.04] px-4 py-3 text-sm text-white focus:border-[#d4af37]/30 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40" />
+              <input type="number" min="0.1" max="5" step="0.1" value={riskPct} onChange={(e) => {
+                const value = e.currentTarget.valueAsNumber
+                if (Number.isFinite(value) && value >= 0.1 && value <= 5) setRiskPct(value)
+              }} className="w-full rounded-lg border border-[#d4af37]/15 bg-white/[0.04] px-4 py-3 text-sm text-white focus:border-[#d4af37]/30 focus:outline-none focus:ring-2 focus:ring-[#d4af37]/40" />
             </div>
           </div>
+
+          <p className="text-xs leading-relaxed text-[#93A29B]">
+            Estimate assumes a USD account and a $10 pip value per standard lot. Pip values vary by instrument and broker; verify the contract details before trading.
+          </p>
 
           <div className="grid grid-cols-3 gap-4">
             <div className="rounded-xl bg-[#07130D] p-4 text-center">
