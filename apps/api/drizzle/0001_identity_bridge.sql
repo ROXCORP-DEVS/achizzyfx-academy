@@ -37,9 +37,12 @@ CREATE TABLE IF NOT EXISTS email_otps (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- A partial index predicate must be IMMUTABLE, so the expiry filter cannot live
+-- here — `NOW()` is STABLE and Postgres rejects the whole index with 42P17.
+-- Filtering on used_at still keeps the index small for the hot lookup.
 CREATE INDEX IF NOT EXISTS idx_email_otps_email_purpose
   ON email_otps (email, purpose)
-  WHERE used_at IS NULL AND expires_at > NOW();
+  WHERE used_at IS NULL;
 
 -- 5. Backfill telegram_user_id from existing telegram_chat_id.
 -- The numeric guard keeps a stray non-numeric chat id from aborting the whole
