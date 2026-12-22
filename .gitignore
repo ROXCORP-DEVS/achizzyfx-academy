@@ -19,13 +19,13 @@ debug.keystore
 .android-preview/
 *-debug.log
 
-# Android (root-level app directory - NOT apps/)
-app/
-gradle/
+# Android build outputs and signing material (the app/ sources themselves are tracked)
 *.apk
 *.aab
 *.keystore
 *.jks
+# Firebase client config holds the project's web API key and OAuth client ids; this repo is public.
+app/google-services.json
 
 # Node.js
 node_modules/
