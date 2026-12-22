@@ -25,6 +25,7 @@ class AchizzyStudentApp extends StatelessWidget {
         '/': (context) => const NavigationShell(),
         '/lesson-player': (context) => const LessonPlayerScreen(),
         '/flex-card': (context) => const WhatsAppFlexCardScreen(),
+        '/risk-calculator': (context) => const RiskCalculatorScreen(),
       },
     );
   }
@@ -57,7 +58,6 @@ class _NavigationShellState extends State<NavigationShell> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
-        type: BottomNavigationBarStyle.fixed,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.dashboard_outlined), activeIcon: Icon(Icons.dashboard), label: 'Desk'),
           BottomNavigationBarItem(icon: Icon(Icons.menu_book_outlined), activeIcon: Icon(Icons.menu_book), label: 'Learn'),

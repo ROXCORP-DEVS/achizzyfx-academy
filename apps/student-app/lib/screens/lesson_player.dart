@@ -3,6 +3,7 @@ import '../theme/app_theme.dart';
 import '../security/forensic_watermark.dart';
 import '../widgets/candle_replay_widget.dart';
 import '../widgets/slider_risk_lab_widget.dart';
+import '../widgets/brand_mark.dart';
 
 class LessonPlayerScreen extends StatefulWidget {
   const LessonPlayerScreen({Key? key}) : super(key: key);
@@ -22,12 +23,15 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
       userPhone: "+2348012345678",
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: AchizzyTheme.cardSurface,
-          elevation: 0,
+          leading: const Padding(
+            padding: EdgeInsets.only(left: 16),
+            child: BrandMark(size: 36),
+          ),
+          leadingWidth: 62,
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("LESSON 1.1", style: TextStyle(color: AchizzyTheme.primaryGold, fontSize: 10, fontFamily: 'monospace')),
+              Text("LESSON 1.1", style: TextStyle(color: AchizzyTheme.primaryGold, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1)),
               Text("Gold Lot Sizing & Risk Lab", style: TextStyle(color: AchizzyTheme.textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
             ],
           ),
@@ -117,7 +121,7 @@ class _LessonPlayerScreenState extends State<LessonPlayerScreen> {
                         CandleData(open: 2640.5, high: 2643.2, low: 2639.1, close: 2642.8),
                         CandleData(open: 2642.8, high: 2645.0, low: 2641.5, close: 2644.2),
                         CandleData(open: 2644.2, high: 2646.8, low: 2643.0, close: 2645.9),
-                        CandleData(open: 2645.9, h: 2648.1, low: 2645.0, close: 2647.5),
+                        CandleData(open: 2645.9, high: 2648.1, low: 2645.0, close: 2647.5),
                         CandleData(open: 2647.5, high: 2649.0, low: 2644.2, close: 2644.8),
                         CandleData(open: 2644.8, high: 2645.5, low: 2641.0, close: 2641.8),
                       ],

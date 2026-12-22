@@ -33,6 +33,14 @@ dist/
 .next/
 *.log
 
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+.pub-cache/
+.pub/
+
 # IDE
 .vscode/
 .idea/
