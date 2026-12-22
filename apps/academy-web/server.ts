@@ -14,26 +14,37 @@ const DIST = path.join(__dirname, 'dist')
 const API_PROXY_TARGET = process.env.API_PROXY_TARGET || 'https://achizzyfx.com'
 const LMS_PROXY_TARGET = process.env.LMS_PROXY_TARGET || 'https://achizzyfx-api-production.up.railway.app'
 
-function upstream(target: string, label: string): express.RequestHandler {
-  const middleware = createProxyMiddleware({
+function upstream(target: string, label: string) {
+  return createProxyMiddleware({
     target,
     changeOrigin: true,
     xfwd: true,
     selfHandleResponse: false,
+    // A stopped or unreachable upstream must not hang the request or take the SPA down.
+    // v3 exposes events through this `on` option; the returned middleware has no .on().
+    on: {
+      error: (err: Error) => {
+        console.error(`[proxy] ${label} upstream ${target} failed: ${err.message}`)
+      },
+    },
   })
-  // A stopped or unreachable upstream must not hang the request or take the SPA down.
-  middleware.on('error', (err: Error) => {
-    console.error(`[proxy] ${label} upstream ${target} failed: ${err.message}`)
-  })
-  return middleware as unknown as express.RequestHandler
 }
+
+const lms = upstream(LMS_PROXY_TARGET, 'lms')
+const auth = upstream(API_PROXY_TARGET, 'auth/billing')
+
+// Dispatched from a pathless middleware on purpose. Mounted as app.use('/api/v1', …),
+// Express strips the prefix from req.url before the proxy reads it, so the LMS would
+// receive /lms/catalog and the auth host would receive /me.
+app.use((req, res, next) => {
+  if (!req.url.startsWith('/api')) return next()
+  return (req.url.startsWith('/api/v1') ? lms : auth)(req, res, next)
+})
 
 // No cookieDomainRewrite or cookie handling on either rule: the auth API sets
 // aegis_session with Domain=.achizzyfx.com so the main site and this portal share one
 // session, and the LMS API verifies that same cookie to identify the member. Stripping
 // it would leave the LMS anonymous; rewriting it would break the shared sign-in.
-app.use('/api/v1', upstream(LMS_PROXY_TARGET, 'lms'))
-app.use('/api', upstream(API_PROXY_TARGET, 'auth/billing'))
 
 app.use(express.static(DIST, { maxAge: '1y', immutable: true }))
 
