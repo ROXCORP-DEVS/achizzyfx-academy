@@ -8,6 +8,20 @@
       "when": 1797815096347,
       "tag": "0000_closed_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797896989791,
+      "tag": "0001_identity_bridge",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797896990791,
+      "tag": "0002_lms_content",
+      "breakpoints": true
     }
   ]
 }

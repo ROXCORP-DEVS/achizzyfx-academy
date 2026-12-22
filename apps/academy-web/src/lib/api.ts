@@ -64,3 +64,98 @@ export const api = {
 }
 
 export type { ApiError }
+
+// ─── Academy LMS (this service's own API, proxied at /api/v1) ────────────────────
+
+export type LmsMember = {
+  full_name: string
+  tier: string
+  academy_active: boolean
+  signed_in_via: 'web-session' | 'jwt'
+}
+
+export type LmsProgress = {
+  total_lessons: number
+  completed: number
+  percent: number
+  total_minutes: number
+}
+
+export type LmsCategory = {
+  slug: string
+  name: string
+  description: string | null
+  icon: string | null
+  difficulty: string
+  lesson_count: number
+  completed_count: number
+  total_minutes: number
+}
+
+export type LmsLessonRef = { id: string; slug: string; title: string }
+
+export type LmsLessonSummary = {
+  id: string
+  slug: string
+  title: string
+  estimated_minutes: number
+  xp_reward: number
+  is_premium: boolean
+  order_index: number
+  locked: boolean
+  category_slug: string
+  category_name: string
+  module_title: string
+  summary: string | null
+  completed: boolean
+}
+
+export type LmsLessonDetail = {
+  id: string
+  slug: string
+  title: string
+  estimated_minutes: number
+  xp_reward: number
+  is_premium: boolean
+  locked: boolean
+  completed: boolean
+  category_slug: string
+  category_name: string
+  module_title: string
+  position: number
+  total_lessons: number
+  prev: LmsLessonRef | null
+  next: LmsLessonRef | null
+}
+
+export type LmsBlock = {
+  block_type: string
+  order_index: number
+  locked: boolean
+  data: Record<string, unknown> | null
+  preview: { eyebrow: string | null; headline: string | null; prompt: string | null; title: string | null } | null
+}
+
+export type LmsCatalog = {
+  member: LmsMember
+  progress: LmsProgress
+  categories: LmsCategory[]
+  continue_lesson: (LmsLessonRef & {
+    category_slug: string
+    category_name: string
+    estimated_minutes: number
+    is_premium: boolean
+    locked: boolean
+  }) | null
+}
+
+export const lms = {
+  catalog: () => api.get<LmsCatalog>('/v1/lms/catalog'),
+  lessons: (category?: string) =>
+    api.get<{ lessons: LmsLessonSummary[] }>('/v1/lms/lessons', category ? { category } : undefined),
+  lesson: (key: string) => api.get<{ lesson: LmsLessonDetail; blocks: LmsBlock[] }>(`/v1/lms/lessons/${key}`),
+  complete: (key: string) =>
+    api.post<{ lesson_id: string; already_completed: boolean; xp_awarded: number; progress: LmsProgress }>(
+      `/v1/lms/lessons/${key}/complete`,
+    ),
+}

@@ -18,6 +18,8 @@ const AutoTradePage = lazy(() => import('@/pages/portal/AutoTradePage').then(m =
 const BillingPage = lazy(() => import('@/pages/portal/BillingPage').then(m => ({ default: m.BillingPage })))
 const JournalPage = lazy(() => import('@/pages/portal/JournalPage').then(m => ({ default: m.JournalPage })))
 const AcademyPage = lazy(() => import('@/pages/portal/AcademyPage').then(m => ({ default: m.AcademyPage })))
+const CurriculumMap = lazy(() => import('@/pages/portal/CurriculumMap').then(m => ({ default: m.CurriculumMap })))
+const LessonPlayer = lazy(() => import('@/pages/portal/LessonPlayer').then(m => ({ default: m.LessonPlayer })))
 const AccountPage = lazy(() => import('@/pages/portal/AccountPage').then(m => ({ default: m.AccountPage })))
 const AdminOverview = lazy(() => import('@/pages/admin/AdminOverview').then(m => ({ default: m.AdminOverview })))
 const AdminCourses = lazy(() => import('@/pages/admin/AdminCourses').then(m => ({ default: m.AdminCourses })))
@@ -82,6 +84,8 @@ export function App() {
           <Route path="/portal/billing" element={<BillingPage />} />
           <Route path="/portal/journal" element={<JournalPage />} />
           <Route path="/portal/academy" element={<AcademyPage />} />
+          <Route path="/portal/academy/curriculum" element={<CurriculumMap />} />
+          <Route path="/portal/academy/lesson/:slug" element={<LessonPlayer />} />
           <Route path="/portal/account" element={<AccountPage />} />
         </Route>
 

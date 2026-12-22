@@ -30,6 +30,13 @@ export const queryKeys = {
     discipline: () => [...queryKeys.leaderboard.all, 'discipline'] as const,
   },
 
+  lms: {
+    all: ['lms'] as const,
+    catalog: () => [...queryKeys.lms.all, 'catalog'] as const,
+    lessons: (category?: string) => [...queryKeys.lms.all, 'lessons', category ?? 'all'] as const,
+    lesson: (key: string) => [...queryKeys.lms.all, 'lesson', key] as const,
+  },
+
   admin: {
     all: ['admin'] as const,
     courses: () => [...queryKeys.admin.all, 'courses'] as const,

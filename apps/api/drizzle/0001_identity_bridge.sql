@@ -1,5 +1,12 @@
 -- Phase 0: Identity bridge + email/password auth support
--- Adds Telegram user ID mapping, password auth, and email OTP verification
+-- Adds Telegram user ID mapping, password auth, and email OTP verification.
+--
+-- NOTE ON THE PARTIAL INDEXES: `idx_users_telegram_user_id`, `idx_users_email_lower`
+-- and `idx_email_otps_email_purpose` are deliberately absent from src/db/schema.ts.
+-- Drizzle's snapshot format is a poor fit for `WHERE col IS NOT NULL` and
+-- `WHERE LOWER(email)` predicates, and an object that is missing from a snapshot is
+-- invisible to `drizzle-kit generate` — so keeping them out here means a future
+-- `generate` will not try to drop them.
 
 -- 1. Identity bridge columns
 ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_user_id BIGINT;
@@ -34,10 +41,13 @@ CREATE INDEX IF NOT EXISTS idx_email_otps_email_purpose
   ON email_otps (email, purpose)
   WHERE used_at IS NULL AND expires_at > NOW();
 
--- 5. Backfill telegram_user_id from existing telegram_chat_id
+-- 5. Backfill telegram_user_id from existing telegram_chat_id.
+-- The numeric guard keeps a stray non-numeric chat id from aborting the whole
+-- migration (and therefore boot) inside drizzle's transaction.
 UPDATE users
   SET telegram_user_id = CAST(telegram_chat_id AS BIGINT),
       telegram_linked = TRUE,
       telegram_linked_at = NOW()
   WHERE telegram_chat_id IS NOT NULL
+    AND telegram_chat_id ~ '^[0-9]+$'
     AND telegram_user_id IS NULL;

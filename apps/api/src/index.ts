@@ -12,9 +12,14 @@ import { authRoutes } from "./routes/auth.js";
 import { studentRoutes } from "./routes/student.js";
 import { adminRoutes } from "./routes/admin.js";
 import { integrationRoutes } from "./routes/integrations.js";
+import { lmsRoutes } from "./routes/lms.js";
+import { ensureLmsContent } from "./db/seedLms.js";
 import { authenticateJwt } from "./middleware/auth.js";
 
 const server = Fastify({
+  // Academy pages are server-rendered behind academy-web's proxy, so the real
+  // client IP (and therefore rate limiting) arrives in X-Forwarded-For.
+  trustProxy: true,
   logger: {
     level: process.env.NODE_ENV === "production" ? "info" : "debug",
     transport: process.env.NODE_ENV !== "production" ? {
@@ -115,6 +120,7 @@ server.setErrorHandler((error, request, reply) => {
 
 // Register API Route Modules
 await server.register(authRoutes);
+await server.register(lmsRoutes);
 await server.register(studentRoutes);
 await server.register(adminRoutes);
 await server.register(integrationRoutes);
@@ -417,7 +423,18 @@ const start = async () => {
     await migrate(db, { migrationsFolder: "./drizzle" });
     console.log("[AchizzyFX API Engine] Migrations applied successfully.");
 
-    await seedIfEmpty();
+    const curriculum = await ensureLmsContent();
+    if (curriculum.courses || curriculum.lessons || curriculum.blocks) {
+      console.log(
+        `[AchizzyFX API Engine] Curriculum bootstrapped: ${curriculum.courses} courses, ${curriculum.lessons} lessons, ${curriculum.blocks} blocks.`
+      );
+    }
+
+    // Fake demo identities are opt-in. This service is the live Academy backend, so a
+    // first boot must not invent students and coursework in the production tables.
+    if (process.env.SEED_DEMO_DATA === "true") {
+      await seedIfEmpty();
+    }
 
     const port = Number(process.env.PORT) || 3000;
     const host = process.env.HOST || "0.0.0.0";

@@ -77,6 +77,7 @@ export const courses = pgTable("courses", {
   subtitle: text("subtitle"),
   description: text("description"),
   thumbnailUrl: text("thumbnail_url"),
+  icon: varchar("icon", { length: 64 }),
   requiredTier: varchar("required_tier", { length: 30 }).notNull().default("FREE_FOUNDATION"),
   prerequisiteCourseId: uuid("prerequisite_course_id"),
   difficulty: varchar("difficulty", { length: 20 }).notNull().default("BEGINNER"), // 'BEGINNER' | 'INTERMEDIATE' | 'PRO'
@@ -99,11 +100,13 @@ export const modules = pgTable("modules", {
 export const lessons = pgTable("lessons", {
   id: uuid("id").primaryKey().defaultRandom(),
   moduleId: uuid("module_id").notNull().references(() => modules.id, { onDelete: "cascade" }),
+  slug: varchar("slug", { length: 140 }),
   title: varchar("title", { length: 255 }).notNull(),
   estimatedMinutes: integer("estimated_minutes").notNull().default(15),
   xpReward: integer("xp_reward").notNull().default(50),
   orderIndex: integer("order_index").notNull().default(0),
   isCheckpoint: boolean("is_checkpoint").notNull().default(false),
+  isPremium: boolean("is_premium").notNull().default(false),
   status: varchar("status", { length: 20 }).notNull().default("PUBLISHED")
 });
 
