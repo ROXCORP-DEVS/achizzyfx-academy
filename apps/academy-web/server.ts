@@ -46,14 +46,30 @@ app.use((req, res, next) => {
 // session, and the LMS API verifies that same cookie to identify the member. Stripping
 // it would leave the LMS anonymous; rewriting it would break the shared sign-in.
 
-app.use(express.static(DIST, { maxAge: '1y', immutable: true }))
+const INDEX = path.join(DIST, 'index.html')
+const NO_CACHE = 'no-cache, no-store, must-revalidate'
 
+// Content-hashed assets are safe to cache forever, but a new build changes their
+// filenames — so index.html must never be cached. Serving it immutable pinned
+// clients to stale HTML that requests deleted chunks, producing ENOENT floods.
+app.use(express.static(DIST, {
+  maxAge: '1y',
+  immutable: true,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', NO_CACHE)
+  },
+}))
+
+// A request for a hashed asset that isn't on disk is genuinely gone (stale client).
+// Return 404 so the SPA reloads fresh HTML instead of throwing ENOENT → 500.
 app.get('/assets/*', (_req, res) => {
-  res.sendFile(path.join(DIST, _req.path), { maxAge: '1y', immutable: true })
+  res.status(404).type('text/plain').send('Asset not found')
 })
 
 app.get('*', (_req, res) => {
-  res.sendFile(path.join(DIST, 'index.html'))
+  res.sendFile(INDEX, { headers: { 'Cache-Control': NO_CACHE } }, (err) => {
+    if (err && !res.headersSent) res.status(500).end()
+  })
 })
 
 app.listen(PORT, '0.0.0.0', () => {
