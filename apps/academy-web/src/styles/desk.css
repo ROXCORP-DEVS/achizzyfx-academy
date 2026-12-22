@@ -7,8 +7,9 @@
    ============================================================ */
 
 /* Conic sweep that crawls a panel's edge — the login card's signature.
-   Sits on a pseudo-element so children stay clickable. Pair with a
-   .glass-* panel that already sets position via overflow-hidden. */
+   The parent must clip it (overflow-hidden) and keep content above it.
+   0.2 is deliberate: the login card uses it, and anything stronger reads as
+   a gold smudge across the panel face instead of a moving edge. */
 .desk-beam {
   position: relative;
 }
@@ -18,12 +19,12 @@
   inset: -40%;
   pointer-events: none;
   border-radius: inherit;
-  opacity: 0.45;
+  opacity: 0.2;
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
     transparent 280deg,
-    rgba(212, 175, 55, 0.4) 320deg,
+    rgba(212, 175, 55, 0.6) 320deg,
     transparent 360deg
   );
   animation: rotateBorderBeam 8s linear infinite;
