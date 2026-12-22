@@ -387,6 +387,16 @@ export async function authRoutes(fastify: FastifyInstance) {
       return reply.status(400).send({ error: "Validation Error", details: parsed.error.format() });
     }
 
+    // Same fail-loud rule as /register: an OTP that cannot be delivered is worse than a
+    // refusal, because the reset row silently expires while the user waits for mail.
+    // Guarding before the lookup also keeps the response identical for known and unknown
+    // addresses, so this does not turn the reset flow into an account oracle.
+    if (!isEmailConfigured()) {
+      return reply.status(503).send({
+        error: { code: "EMAIL_NOT_CONFIGURED", message: "Email delivery is not configured — password reset by email is temporarily unavailable." },
+      });
+    }
+
     const normalizedEmail = parsed.data.email.toLowerCase();
 
     const user = await db.query.users.findFirst({
@@ -464,6 +474,15 @@ export async function authRoutes(fastify: FastifyInstance) {
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
     if (!botToken || !verifyTelegramAuth(parsed.data, botToken)) {
       return reply.status(401).send({ error: "Invalid Telegram auth" });
+    }
+
+    // Both branches below mail something (a verification OTP, and for new accounts an
+    // auto-generated password), so without a configured provider this would create a user
+    // that nobody can sign in as. Refuse before any write instead.
+    if (!isEmailConfigured()) {
+      return reply.status(503).send({
+        error: { code: "EMAIL_NOT_CONFIGURED", message: "Email delivery is not configured — sign-up is temporarily unavailable." },
+      });
     }
 
     const { id, first_name, last_name, username, email } = parsed.data;
