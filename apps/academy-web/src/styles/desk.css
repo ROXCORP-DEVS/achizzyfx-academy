@@ -1,0 +1,133 @@
+/* ============================================================
+   DESK SURFACES — the few portal primitives the shared system
+   in base.css / utilities.css does not already cover.
+   Panels, chips and buttons should use .glass-card,
+   .glass-elevated, .text-gradient-gold and .btn-gold; this file
+   only adds the login card's border beam and entrance stagger.
+   ============================================================ */
+
+/* Conic sweep that crawls a panel's edge — the login card's signature.
+   Sits on a pseudo-element so children stay clickable. Pair with a
+   .glass-* panel that already sets position via overflow-hidden. */
+.desk-beam {
+  position: relative;
+}
+.desk-beam::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0.45;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 280deg,
+    rgba(212, 175, 55, 0.4) 320deg,
+    transparent 360deg
+  );
+  animation: rotateBorderBeam 8s linear infinite;
+}
+
+/* Gold icon chip used by page headers and section markers. */
+.desk-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  background: rgba(212, 175, 55, 0.1);
+  box-shadow: 0 0 20px rgba(212, 175, 55, 0.15);
+}
+
+/* Mono kicker above a page title. Narrower than .eyebrow, which is
+   sized for marketing heroes. */
+.desk-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.desk-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.desk-numeral {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+/* A hairline that fades out at both ends — softer than border-top. */
+.desk-rule {
+  height: 1px;
+  border: 0;
+  background: linear-gradient(90deg, transparent, var(--border-default), transparent);
+}
+
+/* Portal routes swap often, so content should arrive in sequence instead
+   of popping. .stagger-item in micro-interactions.css is nth-child based;
+   these are explicit so a page can choose which block leads. */
+@keyframes deskRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise-in {
+  animation: deskRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rise-1 { animation-delay: 40ms; }
+.rise-2 { animation-delay: 90ms; }
+.rise-3 { animation-delay: 140ms; }
+.rise-4 { animation-delay: 190ms; }
+.rise-5 { animation-delay: 240ms; }
+.rise-6 { animation-delay: 290ms; }
+.rise-7 { animation-delay: 340ms; }
+.rise-8 { animation-delay: 390ms; }
+
+/* Dark glass needs a visible scroll affordance. */
+.desk-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.28) transparent;
+}
+.desk-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.desk-scroll::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.28);
+  border-radius: var(--radius-full);
+}
+.desk-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.45);
+}
+.desk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-beam::before {
+    animation: none;
+    opacity: 0.25;
+  }
+  .rise-in {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

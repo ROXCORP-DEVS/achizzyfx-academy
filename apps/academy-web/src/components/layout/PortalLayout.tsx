@@ -4,7 +4,7 @@ import { useSidebar } from '@/stores/sidebarStore'
 import { useAuth } from '@/lib/auth'
 import {
   LayoutDashboard, TrendingUp, Bot, CreditCard, BookOpen, Calculator,
-  Menu, ChevronLeft, X, ExternalLink, BarChart3, Home, User,
+  Menu, ChevronLeft, X, ExternalLink, BarChart3, Home, User, LogOut,
 } from 'lucide-react'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -31,89 +31,143 @@ const MOBILE_NAV = [
   { key: 'account', label: 'Profile', href: '/portal/account', icon: User },
 ]
 
+const TIER_LABELS: Record<string, string> = {
+  unverified: 'Guest Access',
+  ib_verified: 'IB Verified',
+  auto_trade: 'Auto-Trade',
+  academy: 'Academy',
+  full: 'Elite Desk',
+}
+
+function isActiveHref(pathname: string, href: string, exact?: boolean) {
+  return exact ? pathname === href : pathname.startsWith(href)
+}
+
+function initialsOf(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'A'
+}
+
+function MemberAvatar({ src, name, size = 'md' }: { src?: string | null; name: string; size?: 'sm' | 'md' }) {
+  const box = size === 'sm' ? 'h-7 w-7 text-[10px]' : 'h-8 w-8 text-xs'
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        className={cn(box, 'rounded-full object-cover ring-1 ring-[var(--border-strong)]')}
+      />
+    )
+  }
+  return (
+    <div className={cn(box, 'flex items-center justify-center rounded-full bg-[var(--ink-raised)] font-bold text-[var(--gold)] ring-1 ring-[var(--border-strong)]')}>
+      {initialsOf(name)}
+    </div>
+  )
+}
+
+type NavEntry = { key: string; label: string; href: string; icon: typeof Home; exact?: boolean }
+
+function NavItem({ item, pathname, collapsed, onNavigate }: { item: NavEntry; pathname: string; collapsed: boolean; onNavigate: () => void }) {
+  const active = isActiveHref(pathname, item.href, item.exact)
+  const Icon = item.icon
+  return (
+    <NavLink
+      to={item.href}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',
+        active
+          ? 'bg-[#d4af37]/10 text-[var(--gold-soft)] shadow-[inset_0_0_12px_rgba(212,175,55,0.08)]'
+          : 'text-[var(--text-tertiary)] hover:bg-white/[0.04] hover:text-[var(--text-secondary)]',
+        collapsed && 'justify-center px-2',
+      )}
+    >
+      {active && (
+        <div className="absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-r-full bg-[var(--gold)] shadow-[0_0_8px_rgba(212,175,55,0.6)]" />
+      )}
+      <Icon className={cn('h-[18px] w-[18px] shrink-0 transition-colors', active ? 'text-[var(--gold)]' : 'text-[var(--text-disabled)] group-hover:text-[var(--text-secondary)]')} />
+      {!collapsed && <span className="truncate">{item.label}</span>}
+      {/* Collapsed rail keeps the label available on hover instead of hiding it. */}
+      {collapsed && (
+        <span className="pointer-events-none absolute left-full ml-2 hidden whitespace-nowrap rounded-md border border-[var(--border-default)] bg-[var(--popover)] px-2 py-1 text-xs text-[var(--text-secondary)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100 lg:block">
+          {item.label}
+        </span>
+      )}
+    </NavLink>
+  )
+}
+
 export function PortalLayout() {
   const { collapsed, mobileOpen, setMobileOpen, toggle } = useSidebar()
   const { user, logout } = useAuth()
   const location = useLocation()
 
-  const displayName = (user as any)?.first_name || (user as any)?.username || 'Trader'
-  const tierLabel = ((user as any)?.access_tier || 'unverified').replace(/_/g, ' ').replace(/^\w/, (c: string) => c.toUpperCase())
+  const displayName = user?.fullName || user?.first_name || user?.username || 'Trader'
+  const tierLabel = TIER_LABELS[user?.access_tier ?? 'unverified'] ?? 'Member'
+  const current = NAV_ITEMS.find((item) => isActiveHref(location.pathname, item.href, item.exact))
+  const closeMobile = () => setMobileOpen(false)
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className={cn('flex h-14 items-center border-b border-[#d4af37]/10 px-4', collapsed && 'justify-center px-2')}>
-        <NavLink to="/portal" className="flex items-center gap-2.5 group" aria-label="AchizzyFX Trading Desk Home">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#d4af37]/10 border border-[#d4af37]/25 shadow-[0_0_12px_rgba(212,175,55,0.15)]">
-            <svg className="h-[18px] w-[18px] text-[#d4af37]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <div className={cn('flex h-14 items-center border-b border-[var(--border-subtle)] px-4', collapsed && 'justify-center px-2')}>
+        <NavLink to="/portal" onClick={closeMobile} className="group flex items-center gap-2.5" aria-label="AchizzyFX Trading Desk Home">
+          <div className="desk-chip h-8 w-8 rounded-lg">
+            <svg className="h-[18px] w-[18px] text-[var(--gold)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />
             </svg>
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="text-sm font-bold text-white leading-tight">Achizzy<span className="text-[#d4af37]">FX</span></span>
-              <span className="text-[10px] text-slate-500 leading-tight font-mono tracking-wide">TRADING DESK</span>
+              <span className="text-sm font-bold leading-tight text-white">
+                Achizzy<span className="text-[var(--gold)]">FX</span>
+              </span>
+              <span className="desk-label leading-tight">Trading Desk</span>
             </div>
           )}
         </NavLink>
-        <button onClick={() => setMobileOpen(false)} className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-white/[0.06] hover:text-white lg:hidden">
+        <button
+          onClick={closeMobile}
+          aria-label="Close navigation"
+          className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-tertiary)] transition-colors hover:bg-white/[0.06] hover:text-white lg:hidden"
+        >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto p-3 scrollbar-hide" aria-label="Portal navigation">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon
-          const isActive = item.exact
-            ? location.pathname === item.href
-            : location.pathname.startsWith(item.href)
-          return (
-            <NavLink
-              key={item.key}
-              to={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',
-                isActive ? 'text-[#f3d97d] bg-[#d4af37]/10 shadow-[inset_0_0_12px_rgba(212,175,55,0.08)]' : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200',
-                collapsed && 'justify-center px-2',
-              )}
-            >
-              {isActive && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-5 rounded-r-full bg-[#d4af37] shadow-[0_0_8px_rgba(212,175,55,0.6)]" />}
-              {Icon && <Icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-[#d4af37]' : 'text-slate-500 group-hover:text-slate-300')} />}
-              {!collapsed && <span>{item.label}</span>}
-            </NavLink>
-          )
-        })}
+      <nav className="desk-scroll flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Portal navigation">
+        {!collapsed && <p className="desk-label mb-1.5 px-3 pt-1">Desk</p>}
+        {NAV_ITEMS.map((item) => (
+          <NavItem key={item.key} item={item} pathname={location.pathname} collapsed={collapsed} onNavigate={closeMobile} />
+        ))}
       </nav>
 
-      <div className="border-t border-[#d4af37]/10 p-3 space-y-0.5">
-        <NavLink
-          to="/portal/account"
-          onClick={() => setMobileOpen(false)}
+      <div className="border-t border-[var(--border-subtle)] p-3 space-y-0.5">
+        <NavItem
+          item={{ key: 'account', label: 'Account', href: '/portal/account', icon: User }}
+          pathname={location.pathname}
+          collapsed={collapsed}
+          onNavigate={closeMobile}
+        />
+        <button
+          onClick={toggle}
           className={cn(
-            'group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200',
-            location.pathname.startsWith('/portal/account') ? 'text-[#f3d97d] bg-[#d4af37]/10' : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200',
+            'hidden w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[var(--text-tertiary)] transition-colors hover:bg-white/[0.04] hover:text-[var(--text-secondary)] lg:flex',
             collapsed && 'justify-center px-2',
           )}
         >
-          {location.pathname.startsWith('/portal/account') && <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-5 rounded-r-full bg-[#d4af37] shadow-[0_0_8px_rgba(212,175,55,0.6)]" />}
-          <span className={cn('h-[18px] w-[18px] shrink-0 flex items-center justify-center rounded-full bg-[#12291f] text-[10px] font-bold text-[#d4af37]')}>
-            {displayName.charAt(0).toUpperCase()}
-          </span>
-          {!collapsed && <span>Account</span>}
-        </NavLink>
-
-        <button onClick={toggle} className={cn('hidden lg:flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-500 hover:bg-white/[0.04] hover:text-slate-300 transition-colors', collapsed && 'justify-center px-2')}>
-          <ChevronLeft className={cn('h-4 w-4 transition-transform', collapsed && 'rotate-180')} />
+          <ChevronLeft className={cn('h-4 w-4 transition-transform duration-200', collapsed && 'rotate-180')} />
           {!collapsed && <span>Collapse</span>}
         </button>
       </div>
 
       {user && !collapsed && (
-        <div className="border-t border-[#d4af37]/10 p-3">
-          <div className="relative flex items-center gap-2 rounded-lg bg-[#d4af37]/[0.06] border border-[#d4af37]/20 px-3 py-2.5 overflow-hidden">
-            <div className="absolute inset-0 pointer-events-none opacity-40" style={{ inset: '-40%', background: 'conic-gradient(from 0deg, transparent 0deg, transparent 280deg, rgba(212, 175, 55, 0.4) 320deg, transparent 360deg)', animation: 'rotateBorderBeam 8s linear infinite' }} aria-hidden="true" />
-            <div className="h-2 w-2 rounded-full bg-[#18b76b] shadow-[0_0_6px_rgba(24,183,107,0.6)] relative z-10" />
-            <span className="text-xs font-semibold text-[#f3d97d] relative z-10">{tierLabel}</span>
+        <div className="border-t border-[var(--border-subtle)] p-3">
+          <div className="glass-elevated desk-beam relative flex items-center gap-2 overflow-hidden rounded-lg px-3 py-2.5">
+            <span className="relative z-10 h-2 w-2 rounded-full bg-[var(--emerald)] shadow-[0_0_6px_rgba(24,183,107,0.6)]" />
+            <span className="relative z-10 text-xs font-semibold text-[var(--gold-soft)]">{tierLabel}</span>
+            {user.academyActive && <span className="desk-label relative z-10 ml-auto">Active</span>}
           </div>
         </div>
       )}
@@ -121,65 +175,98 @@ export function PortalLayout() {
   )
 
   return (
-    <div className="min-h-screen selection:bg-[#d4af37]/30 selection:text-[#f3d97d]" style={{ background: 'radial-gradient(circle at 50% 0%, #0b1e14 0%, #060d0a 58%, #040907 100%)' }}>
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-lg focus:bg-[#d4af37] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[#07130d]">
+    <div
+      className="min-h-screen selection:bg-[#d4af37]/30 selection:text-[var(--gold-soft)]"
+      style={{ background: 'radial-gradient(circle at 50% 0%, #0b1e14 0%, #060d0a 58%, #040907 100%)' }}
+    >
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--gold)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--ink)]">
         Skip to content
       </a>
       <AmbientBackground variant="portal" />
 
-      {mobileOpen && <div className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && <div className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden" onClick={closeMobile} aria-hidden="true" />}
 
-      <aside className={cn('fixed inset-y-0 left-0 z-50 w-60 transition-transform duration-200 lg:hidden', mobileOpen ? 'translate-x-0' : '-translate-x-full')} style={{ background: 'linear-gradient(180deg, #07130d 0%, #050c09 100%)' }}>
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 w-60 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full',
+        )}
+        style={{ background: 'linear-gradient(180deg, #07130d 0%, #050c09 100%)' }}
+      >
         {sidebarContent}
       </aside>
 
-      <aside className={cn('hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 border-r border-[#d4af37]/10 transition-all duration-200', collapsed ? 'lg:w-[68px]' : 'lg:w-60')} style={{ background: 'linear-gradient(180deg, #07130d 0%, #050c09 100%)' }}>
+      <aside
+        className={cn(
+          'hidden border-r border-[var(--border-subtle)] transition-all duration-200 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col',
+          collapsed ? 'lg:w-[68px]' : 'lg:w-60',
+        )}
+        style={{ background: 'linear-gradient(180deg, #07130d 0%, #050c09 100%)' }}
+      >
         {sidebarContent}
       </aside>
 
-      <div className={cn('relative z-10 flex flex-col transition-all pb-16 lg:pb-0', collapsed ? 'lg:pl-[68px]' : 'lg:pl-60')}>
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-4 border-b border-[#d4af37]/10 bg-[#07130d]/85 backdrop-blur-xl px-4">
-          <button onClick={() => setMobileOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/[0.06] hover:text-white lg:hidden">
+      <div className={cn('relative z-10 flex flex-col pb-16 transition-all lg:pb-0', collapsed ? 'lg:pl-[68px]' : 'lg:pl-60')}>
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-4 border-b border-[var(--border-subtle)] bg-[#07130d]/85 px-4 backdrop-blur-xl">
+          <button
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-white/[0.06] hover:text-white lg:hidden"
+          >
             <Menu className="h-5 w-5" />
           </button>
 
+          {current && (
+            <div className="min-w-0">
+              <p className="desk-label leading-none">{new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+              <p className="truncate text-sm font-bold tracking-tight text-white">{current.label}</p>
+            </div>
+          )}
+
           <div className="ml-auto flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#18b76b]/10 border border-[#18b76b]/25 text-[9px] font-mono font-semibold text-[#34d399] tracking-wider">
+            <div className="hidden items-center gap-1.5 rounded-full border border-[#18b76b]/25 bg-[#18b76b]/10 px-2.5 py-1 font-mono text-[9px] font-semibold tracking-wider text-[var(--emerald-soft)] sm:flex">
               <span className="relative flex h-1.5 w-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#34d399] opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#18b76b]" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--emerald-soft)] opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald)]" />
               </span>
               DESK ONLINE
             </div>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/[0.06] transition-colors border border-transparent hover:border-[#d4af37]/20">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#12291f] text-xs font-bold text-[#d4af37] ring-1 ring-[#d4af37]/30">
-                    {displayName.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="hidden md:flex flex-col items-start">
-                    <span className="text-xs font-medium text-white/90 leading-tight">{displayName}</span>
-                    <span className="text-[10px] leading-tight text-[#93A29B]">{tierLabel}</span>
+                <button className="flex items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 transition-colors hover:border-[var(--border-strong)] hover:bg-white/[0.04]">
+                  <MemberAvatar src={user?.photo_url} name={displayName} />
+                  <div className="hidden flex-col items-start md:flex">
+                    <span className="text-xs font-medium leading-tight text-white/90">{displayName}</span>
+                    <span className="text-[10px] leading-tight text-[var(--text-tertiary)]">{tierLabel}</span>
                   </div>
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 bg-[#0B1C15] border-[#d4af37]/20">
+              <DropdownMenuContent align="end" className="w-60 border-[var(--border-strong)] bg-[var(--popover)]">
                 <DropdownMenuLabel>
-                  <div className="flex flex-col space-y-1">
-                    <span className="text-sm font-medium text-white">{displayName}</span>
-                    {(user as any)?.username && <span className="text-xs text-slate-400">@{(user as any).username}</span>}
+                  <div className="flex items-center gap-2.5">
+                    <MemberAvatar src={user?.photo_url} name={displayName} />
+                    <div className="min-w-0 flex flex-col">
+                      <span className="truncate text-sm font-medium text-white">{displayName}</span>
+                      {user?.email && <span className="truncate text-xs text-[var(--text-tertiary)]">{user.email}</span>}
+                      {!user?.email && user?.username && <span className="text-xs text-[var(--text-tertiary)]">@{user.username}</span>}
+                    </div>
                   </div>
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-[#d4af37]/10" />
-                <DropdownMenuItem onClick={() => window.open('https://achizzyfx.com', '_blank')} className="text-slate-300 focus:bg-[#d4af37]/10 focus:text-[#f3d97d]">
+                <DropdownMenuSeparator className="bg-[var(--border-subtle)]" />
+                <DropdownMenuItem onClick={() => window.open('https://achizzyfx.com', '_blank', 'noopener')} className="text-[var(--text-secondary)] focus:bg-[#d4af37]/10 focus:text-[var(--gold-soft)]">
                   <ExternalLink className="mr-2 h-4 w-4" /> Main Site
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild className="text-slate-300 focus:bg-[#d4af37]/10 focus:text-[#f3d97d]">
-                  <a href="/portal/account">Account Settings</a>
+                <DropdownMenuItem asChild className="text-[var(--text-secondary)] focus:bg-[#d4af37]/10 focus:text-[var(--gold-soft)]">
+                  <a href="/portal/account"><User className="mr-2 h-4 w-4" /> Account Settings</a>
                 </DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#d4af37]/10" />
-                <DropdownMenuItem onClick={() => { logout(); window.location.href = '/' }} className="text-slate-300 focus:bg-[#d4af37]/10 focus:text-[#f3d97d]">Sign out</DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-[var(--border-subtle)]" />
+                <DropdownMenuItem
+                  onClick={() => { logout(); window.location.href = '/' }}
+                  className="text-[var(--text-secondary)] focus:bg-[#DC2626]/10 focus:text-[#F87171]"
+                >
+                  <LogOut className="mr-2 h-4 w-4" /> Sign out
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -189,35 +276,33 @@ export function PortalLayout() {
           <Outlet />
         </main>
 
-        {/* Mobile Bottom Navigation */}
-        <nav className="fixed bottom-0 left-0 right-0 z-30 lg:hidden border-t border-[#d4af37]/10 bg-[#07130d]/95 backdrop-blur-xl" aria-label="Mobile navigation">
+        {/* Mobile bottom navigation */}
+        <nav
+          className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border-subtle)] bg-[#07130d]/95 backdrop-blur-xl lg:hidden"
+          aria-label="Mobile navigation"
+        >
           <div className="flex items-center justify-around px-2 py-2">
             {MOBILE_NAV.map((item) => {
               const Icon = item.icon
-              const isActive = item.exact
-                ? location.pathname === item.href
-                : location.pathname.startsWith(item.href)
+              const active = isActiveHref(location.pathname, item.href, item.exact)
               return (
                 <NavLink
                   key={item.key}
                   to={item.href}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex flex-col items-center gap-1 rounded-lg px-3 py-2 min-w-[64px] transition-all',
-                    isActive
-                      ? 'text-[#f3d97d]'
-                      : 'text-slate-500 active:text-slate-300'
+                    'relative flex min-w-[64px] flex-col items-center gap-1 rounded-lg px-3 py-2 transition-all',
+                    active ? 'text-[var(--gold-soft)]' : 'text-[var(--text-disabled)] active:text-[var(--text-tertiary)]',
                   )}
                 >
-                  <div className={cn(
-                    'flex h-10 w-10 items-center justify-center rounded-xl transition-all',
-                    isActive
-                      ? 'bg-[#d4af37]/15 shadow-[0_0_12px_rgba(212,175,55,0.2)]'
-                      : 'bg-transparent'
+                  <span className={cn(
+                    'flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-300',
+                    active && 'bg-[#d4af37]/15 shadow-[0_0_12px_rgba(212,175,55,0.2)]',
                   )}>
-                    <Icon className={cn('h-5 w-5', isActive ? 'text-[#d4af37]' : 'text-slate-500')} />
-                  </div>
+                    <Icon className={cn('h-5 w-5', active ? 'text-[var(--gold)]' : 'text-[var(--text-disabled)]')} />
+                  </span>
                   <span className="text-[10px] font-medium">{item.label}</span>
-                  {isActive && <div className="absolute bottom-1 w-8 h-0.5 rounded-full bg-[#d4af37]" />}
+                  {active && <span className="absolute bottom-0.5 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-[var(--gold)]" />}
                 </NavLink>
               )
             })}

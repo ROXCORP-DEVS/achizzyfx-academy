@@ -327,7 +327,7 @@ export function LoginPage() {
                     </div>
                     <div>
                       <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">New Password</label>
-                      <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Min 8 characters" className={inputClass} required />
+                      <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="8+ characters, incl. a number" className={inputClass} required />
                     </div>
                   </>
                 )}
@@ -358,7 +358,7 @@ export function LoginPage() {
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Password</label>
-                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 8 characters" className={inputClass} required />
+                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8+ characters, incl. a number" className={inputClass} required />
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Confirm Password</label>

@@ -1,9 +1,19 @@
 import { useState, useEffect } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
+import {
+  Activity, ArrowRight, ArrowUpRight, ArrowDownRight, Bot, CalendarClock,
+  CreditCard, Shield, Sparkles, TrendingUp, Zap,
+} from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { api } from '@/lib/api'
-import { TrendingUp, Bot, CreditCard, Shield, Zap, ArrowRight, ArrowUpRight, ArrowDownRight, Clock, Loader2 } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
-import { GlassCard } from '@/components/shared/GlassCard'
+import { cn, timeAgo } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/button'
+import { PageHeader } from '@/components/ui/page-header'
+import { StatCard } from '@/components/ui/stat-card'
+import { SectionCard } from '@/components/ui/section-card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Badge } from '@/components/ui/badge'
 import { ConfidenceMeter } from '@/components/charts'
 
 type Signal = {
@@ -18,53 +28,83 @@ type Signal = {
 }
 
 export function DeskDashboard() {
-  const { user } = useAuth()
+  const navigate = useNavigate()
+  const { user, isLoading } = useAuth()
   const [signals, setSignals] = useState<Signal[]>([])
   const [loadingSignals, setLoadingSignals] = useState(true)
 
-  if (!user) return null
-
-  const tier = user.tier || 'unverified'
-  const hasFullAccess = user.ibVerified || user.tier === 'ELITE_DESK' || user.tier === 'IB_PRO'
-
+  // Hooks must run before any early return: guarding above the effect made the
+  // signed-out -> signed-in transition throw a hook-count mismatch.
   useEffect(() => {
+    let cancelled = false
     api.get<{ signals: Signal[] }>('/signals', { limit: '5' })
-      .then((data) => setSignals(data.signals || []))
+      .then((data) => { if (!cancelled) setSignals(data.signals || []) })
       .catch(() => {})
-      .finally(() => setLoadingSignals(false))
+      .finally(() => { if (!cancelled) setLoadingSignals(false) })
+    return () => { cancelled = true }
   }, [])
+
+  if (isLoading || !user) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-16 w-64" />
+        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[104px]" />)}
+        </div>
+        <Skeleton className="h-72" />
+      </div>
+    )
+  }
+
+  const tierLabel = (user.access_tier || 'unverified').replace(/_/g, ' ')
+  const hasFullAccess = user.ibVerified || user.autoTrade || user.academyActive
 
   return (
     <div className="space-y-6 md:space-y-8">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Trading Desk</h1>
-        <p className="text-base text-[var(--text-secondary)] mt-1.5 leading-relaxed">Your command center for signals, auto-trade, and analytics.</p>
-      </div>
+      <PageHeader
+        kicker={`Trading Desk · ${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}`}
+        title="Your desk, your edge"
+        description="Live signals, automation status and account entitlements in one view."
+        icon={Activity}
+        meta={
+          <>
+            <Badge variant={hasFullAccess ? 'tier' : 'muted'} size="lg">{tierLabel}</Badge>
+            <Badge variant={user.academyActive ? 'bull' : 'outline'} size="lg">
+              {user.academyActive ? 'Academy active' : 'Academy locked'}
+            </Badge>
+          </>
+        }
+        action={
+          <NavLink to="/portal/signals" className={cn(buttonVariants({ size: 'md' }), 'gap-2')}>
+            Open signals <ArrowRight className="h-4 w-4" />
+          </NavLink>
+        }
+      />
 
       {!hasFullAccess && (
-        <div className="relative overflow-hidden rounded-xl border border-[#18b76b]/30 bg-gradient-to-r from-[#18b76b]/10 via-[#18b76b]/5 to-transparent p-5 md:p-6">
-          <div className="flex items-start gap-3 md:gap-4">
-            <div className="flex h-11 w-11 md:h-12 md:w-12 items-center justify-center rounded-xl bg-[#18b76b]/20 border border-[#18b76b]/30 shrink-0">
-              <Zap className="h-5 w-5 md:h-6 md:w-6 text-[#18b76b]" />
+        <div className="glass-elevated desk-beam rise-in rise-1 relative overflow-hidden p-5 md:p-6">
+          <div className="relative z-10 flex items-start gap-3 md:gap-4">
+            <div className="desk-chip h-12 w-12 shrink-0">
+              <Zap className="h-5 w-5 md:h-6 md:w-6 text-[var(--gold)]" />
             </div>
-            <div className="flex-1 min-w-0">
-              <h3 className="text-base md:text-lg font-bold text-white mb-1">Unlock Full Access</h3>
-              <p className="text-sm text-[var(--text-secondary)] mb-4">
-                Verify your Exness IB account or subscribe to get live AI signals, auto-trade, and more.
+            <div className="min-w-0 flex-1">
+              <p className="desk-kicker mb-1">Entitlements</p>
+              <h3 className="mb-1 text-base font-bold tracking-tight text-white md:text-lg">Unlock the full desk</h3>
+              <p className="mb-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+                Verify your Exness IB account or subscribe to get live AI signals, auto-trade execution and the Academy.
               </p>
-              <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row">
                 <NavLink
                   to="/portal/account"
-                  className="inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition-all active:scale-[0.97] hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(24,183,107,0.3)]"
-                  style={{ background: 'linear-gradient(135deg, #34d399, #18b76b 52%, #0d8a4e)', color: '#07130D' }}
+                  className={cn(buttonVariants({ variant: "emerald", size: "lg" }), "gap-2 text-sm")}
                 >
                   Link Exness IB <ArrowRight className="h-4 w-4" />
                 </NavLink>
                 <NavLink
                   to="/portal/billing"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] px-5 py-3 text-sm font-medium text-[#d4af37] active:scale-[0.97] hover:bg-[#d4af37]/10 transition-all"
+                  className={cn(buttonVariants({ variant: "outline", size: "lg" }), "gap-2 text-sm font-medium")}
                 >
-                  View Plans <ArrowRight className="h-4 w-4" />
+                  View plans <ArrowRight className="h-4 w-4" />
                 </NavLink>
               </div>
             </div>
@@ -72,130 +112,112 @@ export function DeskDashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" role="region" aria-label="Account status" aria-live="polite">
-        <QuickStat icon={TrendingUp} label="Signals" value={tier === 'unverified' ? 'Limited' : 'Full'} color={tier !== 'unverified' ? '#18b76b' : '#93A29B'} href="/portal/signals" />
-        <QuickStat icon={Bot} label="Auto-Trade" value={user.autoTrade ? 'Active' : 'Locked'} color={user.autoTrade ? '#18b76b' : '#93A29B'} href="/portal/autotrade" />
-        <QuickStat icon={Shield} label="Exness IB" value={user.ibVerified ? 'Verified' : 'Not linked'} color={user.ibVerified ? '#18b76b' : '#93A29B'} href="/portal/account" />
-        <QuickStat icon={CreditCard} label="Tier" value={tier.replace(/_/g, ' ')} color={tier !== 'unverified' ? '#18b76b' : '#93A29B'} href="/portal/billing" />
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4" role="region" aria-label="Account status" aria-live="polite">
+        <StatCard className="rise-in rise-2" icon={TrendingUp} label="Signals" tone={user.access_tier === 'unverified' ? 'silver' : 'emerald'} value={user.access_tier === 'unverified' ? 'Limited' : 'Live'} hint={user.trial.status === 'ACTIVE' ? `${user.trial.trials_left} trials left` : 'Feed status'} onClick={() => navigate('/portal/signals')} />
+        <StatCard className="rise-in rise-3" icon={Bot} label="Auto-Trade" tone={user.autoTrade ? 'emerald' : 'silver'} value={user.autoTrade ? 'Active' : 'Locked'} hint={user.autoTrade ? 'Execution armed' : 'Requires plan'} onClick={() => navigate('/portal/autotrade')} />
+        <StatCard className="rise-in rise-4" icon={Shield} label="Exness IB" tone={user.ibVerified ? 'emerald' : 'gold'} value={user.ibVerified ? 'Verified' : 'Not linked'} hint={user.exness?.exness_id ? `ID ${user.exness.exness_id}` : 'Link for free access'} onClick={() => navigate('/portal/account')} />
+        <StatCard className="rise-in rise-5" icon={CreditCard} label="Plan" tone="gold" value={tierLabel} hint={user.subscription ? user.subscription.plan_name : 'No active subscription'} onClick={() => navigate('/portal/billing')} />
       </div>
 
-      <GlassCard className="overflow-hidden" padding="none">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 md:px-6 py-4">
-          <h2 className="text-base font-bold text-white tracking-tight">Recent Signals</h2>
-          <NavLink to="/portal/signals" className="text-xs font-medium text-[#d4af37] hover:text-[#f3d97d] transition-colors flex items-center gap-1">
+      <SectionCard
+        title="Recent signals"
+        description="Latest desk readouts, newest first"
+        icon={CalendarClock}
+        rise={6}
+        flush
+        action={
+          <NavLink to="/portal/signals" className="inline-flex items-center gap-1 text-xs font-medium text-[var(--gold)] transition-colors hover:text-[var(--gold-soft)]">
             View all <ArrowRight className="h-3 w-3" />
           </NavLink>
-        </div>
-        <div className="divide-y divide-[var(--border-subtle)]">
-          {loadingSignals ? (
-            <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-5 w-5 animate-spin text-[#d4af37]" />
-            </div>
-          ) : signals.length === 0 ? (
-            <div className="px-5 md:px-6 py-10 md:py-12 text-center">
-              <TrendingUp className="h-8 w-8 text-slate-600 mx-auto mb-2" />
-              <p className="text-sm text-[var(--text-tertiary)]">No signals yet. Check back soon.</p>
-            </div>
-          ) : (
-            signals.map((signal) => (
-              <div key={signal.id} className="flex items-center gap-3 px-4 md:px-5 py-3 hover:bg-white/[0.02] transition-colors">
-                <div className={`flex h-9 w-9 items-center justify-center rounded-lg shrink-0 ${
-                  signal.verdict === 'BUY' || signal.direction === 'BUY'
-                    ? 'bg-[#18b76b]/20 text-[#18b76b]'
-                    : 'bg-[#DC2626]/20 text-[#DC2626]'
-                }`}>
-                  {signal.verdict === 'BUY' || signal.direction === 'BUY'
-                    ? <ArrowUpRight className="h-4 w-4" />
-                    : <ArrowDownRight className="h-4 w-4" />
-                  }
+        }
+      >
+        {loadingSignals ? (
+          <div className="space-y-px">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3.5 md:px-5">
+                <Skeleton className="h-9 w-9 rounded-lg" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-2.5 w-16" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-white">{signal.symbol}</p>
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                      signal.verdict === 'BUY' || signal.direction === 'BUY'
-                        ? 'bg-[#18b76b]/20 text-[#18b76b]'
-                        : 'bg-[#DC2626]/20 text-[#DC2626]'
-                    }`}>
-                      {signal.verdict || signal.direction}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-[var(--text-tertiary)] flex items-center gap-1 mt-0.5">
-                    <Clock className="h-3 w-3" />
-                    {formatTimeAgo(signal.generated_at)}
-                  </p>
-                </div>
-                <ConfidenceMeter value={signal.confidence} size={36} strokeWidth={3} />
+                <Skeleton className="h-9 w-9 rounded-full" />
               </div>
-            ))
-          )}
-        </div>
-      </GlassCard>
+            ))}
+          </div>
+        ) : signals.length === 0 ? (
+          <EmptyState icon={Sparkles} title="No signals yet" description="The desk publishes new readouts when the market session opens." className="py-10 md:py-14" />
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)]">
+            {signals.map((signal) => {
+              const isBuy = signal.verdict === 'BUY' || signal.direction === 'BUY'
+              return (
+                <li key={signal.id} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-white/[0.025] md:px-5">
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-transform group-hover:scale-105 ${
+                    isBuy ? 'border-[#18b76b]/30 bg-[#18b76b]/15 text-[#3FE39C]' : 'border-[#DC2626]/30 bg-[#DC2626]/15 text-[#F87171]'
+                  }`}>
+                    {isBuy ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="font-mono text-sm font-semibold text-white">{signal.symbol}</p>
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        isBuy ? 'bg-[#18b76b]/15 text-[#3FE39C]' : 'bg-[#DC2626]/15 text-[#F87171]'
+                      }`}>
+                        {signal.verdict || signal.direction}
+                      </span>
+                      {signal.price && <span className="text-[11px] text-[var(--text-tertiary)]">@ {signal.price}</span>}
+                    </div>
+                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-tertiary)]">
+                      <CalendarClock className="h-3 w-3" />
+                      {timeAgo(signal.generated_at)}
+                    </p>
+                  </div>
+                  <ConfidenceMeter value={signal.confidence} size={38} strokeWidth={3} />
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </SectionCard>
 
       {!hasFullAccess && (
-        <GlassCard>
-          <h2 className="text-base font-bold text-white tracking-tight mb-5">Unlock Full Access</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+        <SectionCard title="Ways in" description="Two routes to the full desk" icon={Sparkles} rise={7}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4">
             <UpgradeCard
               title="Free via Exness IB"
               description="Open a funded Exness account under our partner link. Get unlimited free signals."
-              cta="Link Exness Account"
+              cta="Link Exness account"
               href="/portal/account"
-              color="#18b76b"
+              tone="emerald"
             />
             <UpgradeCard
               title="Auto-Trade MT5 Pro"
-              description="$50/month. Automated execution on your MetaTrader 5. Personal EA feed key."
-              cta="Subscribe Now"
+              description="$50/month. Automated execution on your MetaTrader 5 with a personal EA feed key."
+              cta="Subscribe now"
               href="/portal/billing"
-              color="#d4af37"
+              tone="gold"
             />
           </div>
-        </GlassCard>
+        </SectionCard>
       )}
     </div>
   )
 }
 
-function QuickStat({ icon: Icon, label, value, color, href }: {
-  icon: any; label: string; value: string; color: string; href: string
+function UpgradeCard({ title, description, cta, href, tone }: {
+  title: string; description: string; cta: string; href: string; tone: 'emerald' | 'gold'
 }) {
+  const accent = tone === 'emerald' ? '#3FE39C' : 'var(--gold-soft)'
   return (
-    <NavLink to={href} className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--glass-bg)] backdrop-blur-[var(--glass-blur)] p-3 md:p-4 hover:border-[var(--border-default)] hover:shadow-[var(--glass-shadow-hover)] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-300">
-      <div className="flex items-center gap-2.5 md:gap-3">
-        <div className="flex h-9 w-9 md:h-10 md:w-10 items-center justify-center rounded-lg transition-transform group-hover:scale-110" style={{ backgroundColor: `${color}15`, border: `1px solid ${color}30` }}>
-          <Icon className="h-4 w-4 md:h-5 md:w-5" style={{ color }} />
-        </div>
-        <div className="min-w-0">
-          <p className="text-[11px] font-mono text-[var(--text-tertiary)] tracking-wider uppercase truncate">{label}</p>
-          <p className="text-sm font-semibold text-white truncate">{value}</p>
-        </div>
-      </div>
-    </NavLink>
-  )
-}
-
-function UpgradeCard({ title, description, cta, href, color }: {
-  title: string; description: string; cta: string; href: string; color: string
-}) {
-  return (
-    <NavLink to={href} className="group rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-3)] p-4 hover:border-[var(--border-default)] hover:bg-white/[0.04] active:scale-[0.97] transition-all duration-300">
-      <h3 className="text-sm font-bold text-white mb-1 tracking-tight">{title}</h3>
-      <p className="text-xs text-[var(--text-secondary)] mb-3 leading-relaxed">{description}</p>
-      <span className="inline-flex items-center gap-1 text-xs font-medium transition-colors" style={{ color }}>
+    <NavLink
+      to={href}
+      className="glass-card glass-card-hover group flex flex-col p-4 active:scale-[0.98]"
+    >
+      <h3 className="mb-1 text-sm font-bold tracking-tight text-white">{title}</h3>
+      <p className="mb-3 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">{description}</p>
+      <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: accent }}>
         {cta} <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
       </span>
     </NavLink>
   )
-}
-
-function formatTimeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  return `${days}d ago`
 }
