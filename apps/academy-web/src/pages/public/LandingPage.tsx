@@ -1,5 +1,4 @@
-import { useRef } from 'react'
-import { Shield, GraduationCap, BookOpen, Trophy, Users, ArrowRight, ExternalLink, CheckCircle2, Zap, BarChart3, Target, Star } from 'lucide-react'
+import { Shield, GraduationCap, BookOpen, Trophy, Users, ArrowRight, ExternalLink, CheckCircle2, Zap, BarChart3, Target } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
 import { KnowledgeCanvas } from '@/components/shared/KnowledgeCanvas'
@@ -7,6 +6,7 @@ import { AmbientBackground } from '@/components/shared/AmbientBackground'
 import { FeatureShowcase } from '@/components/public/FeatureShowcase'
 import { TestimonialCarousel } from '@/components/public/TestimonialCarousel'
 import { StatsCounter } from '@/components/public/StatsCounter'
+import { RiskPreview } from '@/components/public/RiskPreview'
 
 const FEATURES = [
   { icon: Target, title: 'Risk-First Curriculum', desc: 'Master 0.01 micro lot sizing before risking live capital. Built for $20–$200 accounts.' },
@@ -23,22 +23,13 @@ const TIERS = [
   { name: 'Elite Desk', price: '$50/mo', desc: 'Executive cohort + 1-on-1', features: ['All IB Pro features', 'Executive Cohort', '1-on-1 Mentor Sessions', 'Priority Gate Reviews', 'Certificate of Completion'], cta: 'Enroll Elite', highlight: false },
 ]
 
-const TICKER_ITEMS = [
-  { pair: 'XAUUSD', change: '+1.24%', up: true },
-  { pair: 'EURUSD', change: '-0.18%', up: false },
-  { pair: 'GBPUSD', change: '+0.32%', up: true },
-  { pair: 'US30', change: '+0.67%', up: true },
-  { pair: 'NAS100', change: '-0.42%', up: false },
-  { pair: 'BTCUSD', change: '+2.15%', up: true },
-]
-
 export function LandingPage() {
   const sectionRef = useScrollReveal()
 
   return (
     <div ref={sectionRef}>
       {/* ═══ HERO ═══════════════════════════════════════════════════════════ */}
-      <section className="relative overflow-hidden px-6 py-24 md:py-36 lg:py-44">
+      <section aria-labelledby="academy-hero-thesis" className="relative isolate overflow-hidden px-6 py-16 md:py-20 lg:py-24">
         {/* Knowledge network canvas */}
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
           <KnowledgeCanvas />
@@ -55,70 +46,70 @@ export function LandingPage() {
           <div className="absolute inset-0 opacity-30" style={{ background: 'linear-gradient(90deg, transparent 0%, rgba(212, 175, 55, 0.03) 45%, rgba(255, 255, 255, 0.05) 50%, rgba(212, 175, 55, 0.03) 55%, transparent 100%)', animation: 'specularSweep 8s ease-in-out infinite', animationDelay: '1s' }} />
         </div>
 
-        <div className="relative mx-auto max-w-[1200px] text-center">
-          <div className="login-reveal-up" style={{ animationDelay: '0ms' }}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-5 py-2 text-xs font-bold text-[#f3d97d] tracking-wider">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#18b76b] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#18b76b]" />
-              </span>
-              DISCIPLINE-FIRST FOREX EDUCATION
-            </span>
-          </div>
+        <div className="relative mx-auto grid max-w-[1200px] items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)] lg:gap-12">
+          <div className="max-w-[620px]">
+            <p className="login-reveal-up text-xs font-bold tracking-[0.18em] text-[#F0D98C]">
+              ACHIZZYFX ACADEMY
+            </p>
+            <h1 id="academy-hero-thesis" className="login-reveal-up mt-5 text-4xl font-extrabold tracking-tight text-white sm:text-5xl md:text-6xl lg:text-[4.25rem] lg:leading-[1.08]" style={{ animationDelay: '120ms' }}>
+              Learn forex.<br />
+              <span className="text-[#D4AF37]">Put risk first.</span>
+            </h1>
 
-          <h1 className="login-reveal-up text-4xl font-extrabold tracking-tight text-white md:text-6xl lg:text-7xl mt-8" style={{ animationDelay: '120ms' }}>
-            Learn to Trade<br />
-            <span className="bg-gradient-to-r from-[#F0D98C] via-[#D4AF37] to-[#A07D22] bg-clip-text text-transparent">Without Blowing Up</span>
-          </h1>
+            <p className="login-reveal-up mt-6 max-w-[58ch] text-base leading-relaxed text-[#CFD9D4] md:text-lg" style={{ animationDelay: '240ms' }}>
+              Build your trading foundation through practical risk labs, market replay drills, and a clear learning path.
+            </p>
 
-          <p className="login-reveal-up mx-auto mt-6 max-w-2xl text-lg text-[#CFD9D4]/90 md:text-xl leading-relaxed" style={{ animationDelay: '240ms' }}>
-            Interactive drills, progression-gated courses, and live mentorship.
-            From $20 account survival to Aegis-certified desk pro — master risk before reward.
-          </p>
-
-          <div className="login-reveal-up mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center" style={{ animationDelay: '360ms' }}>
+            <div className="login-reveal-up mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: '360ms' }}>
             <NavLink
+              id="academy-primary-action"
               to="/login"
-              className="group inline-flex items-center gap-2 rounded-full px-8 py-4 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(212,175,55,0.35)]"
+              className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(212,175,55,0.28)]"
               style={{ background: 'linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22)', color: '#07130D' }}
             >
-              Start Learning Free
+              Start learning
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </NavLink>
             <a
               href="https://achizzyfx.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[#d4af37]/25 bg-[#12291F]/80 px-8 py-4 text-sm font-bold text-[#CFD9D4] transition-all hover:border-[#d4af37]/50 hover:text-white hover:bg-[#12291F] backdrop-blur-sm"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#d4af37]/30 px-7 py-3.5 text-sm font-bold text-[#CFD9D4] transition-colors hover:border-[#d4af37]/60 hover:bg-[#12291F] hover:text-white"
             >
-              Visit Main Site <ExternalLink className="h-4 w-4" />
+              Explore AchizzyFX <ExternalLink className="h-4 w-4" />
             </a>
           </div>
 
-          {/* Trust badges */}
-          <div className="login-reveal-up mt-14 flex flex-wrap items-center justify-center gap-6 text-xs text-[#93A29B]/70" style={{ animationDelay: '500ms' }}>
-            <span className="flex items-center gap-1.5"><Shield className="h-3.5 w-3.5 text-[#18b76b]" /> Risk-First Method</span>
-            <span className="h-3 w-px bg-[#d4af37]/20" />
-            <span className="flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5 text-[#D4AF37]" /> Progression-Gated</span>
-            <span className="h-3 w-px bg-[#d4af37]/20" />
-            <span className="flex items-center gap-1.5"><Star className="h-3.5 w-3.5 text-[#F0D98C]" /> Built for Nigerian Traders</span>
+            <div className="login-reveal-up mt-9 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-[#CFD9D4]" style={{ animationDelay: '480ms' }}>
+              <span className="flex items-center gap-2"><Shield className="h-4 w-4 text-[#18B76B]" /> Risk-first lessons</span>
+              <span className="flex items-center gap-2"><GraduationCap className="h-4 w-4 text-[#D4AF37]" /> Guided learning path</span>
+              <span className="flex items-center gap-2"><BarChart3 className="h-4 w-4 text-[#18B76B]" /> Interactive practice</span>
+            </div>
+          </div>
+
+          <div className="relative mx-auto flex min-h-[330px] w-full max-w-[520px] items-center justify-center sm:min-h-[420px]" aria-label="AchizzyFX Academy learning approach">
+            <div className="absolute inset-5 rounded-[2rem] border border-[#d4af37]/15 bg-[#0B1C15]/70" aria-hidden="true" />
+            <div className="absolute inset-5 bg-grid bg-grid-mask opacity-50" aria-hidden="true" />
+            <div className="absolute inset-x-10 top-1/2 h-px -translate-y-1/2 bg-gradient-to-r from-transparent via-[#18B76B]/40 to-transparent" aria-hidden="true" />
+            <div className="relative z-10 flex h-[280px] w-[280px] items-center justify-center sm:h-[360px] sm:w-[360px]">
+              <div className="absolute inset-2 rounded-full border border-[#D4AF37]/15" aria-hidden="true" />
+              <div className="absolute inset-8 rounded-full border border-[#18B76B]/20" aria-hidden="true" />
+              <img
+                src="/brand/achizzyfx-academy-mark.png"
+                alt="AchizzyFX Academy eagle emblem"
+                className="relative h-full w-full object-contain drop-shadow-[0_16px_28px_rgba(0,0,0,0.35)]"
+              />
+            </div>
+            <div className="absolute bottom-5 left-5 right-5 z-20 grid grid-cols-3 divide-x divide-[#d4af37]/15 rounded-xl border border-[#d4af37]/20 bg-[#07130D]/95 py-3 text-center sm:bottom-8 sm:left-8 sm:right-8">
+              <span className="px-2 text-[10px] font-bold tracking-[0.12em] text-[#CFD9D4] sm:text-xs">LEARN</span>
+              <span className="px-2 text-[10px] font-bold tracking-[0.12em] text-[#F0D98C] sm:text-xs">PRACTISE</span>
+              <span className="px-2 text-[10px] font-bold tracking-[0.12em] text-[#CFD9D4] sm:text-xs">REVIEW</span>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ═══ LIVE TICKER STRIP ══════════════════════════════════════════════ */}
-      <div className="relative overflow-hidden border-y border-[#d4af37]/10 bg-[#0B1C15]/60">
-        <div className="absolute left-0 top-0 bottom-0 w-20 bg-gradient-to-r from-[#0B1C15] to-transparent z-10 pointer-events-none" />
-        <div className="absolute right-0 top-0 bottom-0 w-20 bg-gradient-to-l from-[#0B1C15] to-transparent z-10 pointer-events-none" />
-        <div className="flex animate-ticker">
-          {[...TICKER_ITEMS, ...TICKER_ITEMS].map((t, i) => (
-            <div key={i} className="flex items-center gap-2.5 px-6 py-3 whitespace-nowrap border-r border-[#d4af37]/5">
-              <span className="text-xs font-bold text-white font-mono tracking-wider">{t.pair}</span>
-              <span className={`text-xs font-mono font-semibold ${t.up ? 'text-[#3FE39C]' : 'text-[#FF7A8A]'}`}>{t.change}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <RiskPreview />
 
       {/* ═══ STATS ══════════════════════════════════════════════════════════ */}
       <StatsCounter />

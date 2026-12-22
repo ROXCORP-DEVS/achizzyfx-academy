@@ -42,9 +42,6 @@
   50% { border-color: rgba(212, 175, 55, 0.7); box-shadow: 0 0 24px rgba(212, 175, 55, 0.25); }
 }
 
-/* ─── Ticker marquee ─────────────────────────────────────────────────────── */
-@keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
-
 /* ─── Gradient shift ─────────────────────────────────────────────────────── */
 @keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
 
@@ -166,9 +163,6 @@
 .animate-float-bob { animation: floatBob 4.6s ease-in-out infinite; }
 .animate-gradient { background-size: 200% 200%; animation: gradientShift 6s ease infinite; }
 .animate-ambient-glow { animation: ambientGlow 4s ease-in-out infinite; }
-
-.animate-ticker { animation: tickerScroll 40s linear infinite; }
-.animate-ticker:hover { animation-play-state: paused; }
 
 .animate-shimmer {
   background: linear-gradient(90deg, var(--ink-raised) 0%, var(--ink-panel) 50%, var(--ink-raised) 100%);

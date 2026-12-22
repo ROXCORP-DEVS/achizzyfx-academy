@@ -31,9 +31,19 @@ export default defineConfig({
     port: 5180,
     strictPort: true,
     proxy: {
-      '/api': {
-        target: 'http://localhost:3001',
+      // Mirrors the dispatch in server.ts: /api/v1 is this repo's LMS API, every
+      // other /api path belongs to the shared auth/billing host. Key order matters
+      // — Vite matches the more specific prefix first.
+      // Cookie sign-in cannot complete against localhost (aegis_session is scoped
+      // to .achizzyfx.com), so test auth flows on the deployed subdomain.
+      '/api/v1': {
+        target: process.env.LMS_PROXY_TARGET || 'http://localhost:3001',
         changeOrigin: true,
+      },
+      '/api': {
+        target: process.env.API_PROXY_TARGET || 'https://achizzyfx.com',
+        changeOrigin: true,
+        secure: true,
       },
     },
   },
