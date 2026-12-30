@@ -43,7 +43,8 @@ export const emailOtps = pgTable("email_otps", {
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
   email: varchar("email", { length: 255 }).notNull(),
   codeHash: varchar("code_hash", { length: 255 }).notNull(),
-  purpose: varchar("purpose", { length: 30 }).notNull(), // 'REGISTER' | 'RESET_PASSWORD' | 'VERIFY_EMAIL' | 'LINK_TELEGRAM'
+  attempts: integer("attempts").notNull().default(0),
+  purpose: varchar("purpose", { length: 30 }).notNull(), // 'REGISTER' | 'RESET_PASSWORD' | 'VERIFY_EMAIL'
   expiresAt: timestamp("expires_at", { mode: "date", withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { mode: "date", withTimezone: true }),
   createdAt: timestamp("created_at", { mode: "date", withTimezone: true }).notNull().defaultNow()
@@ -61,7 +62,7 @@ export const userDevices = pgTable("user_devices", {
 export const entitlementGrants = pgTable("entitlement_grants", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  source: varchar("source", { length: 30 }).notNull(), // 'EXNESS_IB' | 'PAYSTACK' | 'MANUAL_ADMIN'
+  source: varchar("source", { length: 30 }).notNull(), // 'EXNESS_IB' | 'FLUTTERWAVE' | 'MANUAL_ADMIN'
   tier: varchar("tier", { length: 30 }).notNull(),
   status: varchar("status", { length: 20 }).notNull().default("ACTIVE"), // 'ACTIVE' | 'EXPIRED' | 'REVOKED'
   expiresAt: timestamp("expires_at", { mode: "date" }),

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Outlet, NavLink } from 'react-router-dom'
 import { ExternalLink, Menu, X } from 'lucide-react'
+import { useOnboarding } from '@/components/onboarding/OnboardingDialog'
 
 export function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { openOnboarding } = useOnboarding()
 
   const closeMenu = () => setMenuOpen(false)
 
@@ -40,14 +42,17 @@ export function PublicLayout() {
             >
               Sign In
             </NavLink>
-            <NavLink
-              to="/login"
-              onClick={closeMenu}
+            <button
+              type="button"
+              onClick={() => {
+                closeMenu()
+                openOnboarding()
+              }}
               className="inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(212,175,55,0.3)]"
               style={{ background: 'linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22)', color: '#07130D' }}
             >
               Start Learning
-            </NavLink>
+            </button>
             <button
               type="button"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}

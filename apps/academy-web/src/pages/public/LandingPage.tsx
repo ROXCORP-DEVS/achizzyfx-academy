@@ -1,6 +1,6 @@
 import { Shield, GraduationCap, BookOpen, Trophy, Users, ArrowRight, ExternalLink, CheckCircle2, Zap, BarChart3, Target } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
+import { useOnboarding } from '@/components/onboarding/OnboardingDialog'
 import { KnowledgeCanvas } from '@/components/shared/KnowledgeCanvas'
 import { AmbientBackground } from '@/components/shared/AmbientBackground'
 import { FeatureShowcase } from '@/components/public/FeatureShowcase'
@@ -18,13 +18,14 @@ const FEATURES = [
 ]
 
 const TIERS = [
-  { name: 'Foundation', price: 'Free', desc: 'Core risk management & lot math', features: ['Course 1: Small-Account Survival', 'Risk Calculator', 'Trade Journal', 'Community Access'], cta: 'Start Free', highlight: false },
-  { name: 'IB Pro', price: 'Via Exness IB', desc: 'Full academy + live signals', features: ['All Foundation courses', 'Aegis Filter Drills', 'Candle Replay', 'Live Desk Access', 'IB Verification Perk'], cta: 'Link Exness IB', highlight: true },
-  { name: 'Elite Desk', price: '$50/mo', desc: 'Executive cohort + 1-on-1', features: ['All IB Pro features', 'Executive Cohort', '1-on-1 Mentor Sessions', 'Priority Gate Reviews', 'Certificate of Completion'], cta: 'Enroll Elite', highlight: false },
+  { name: 'Foundation', price: '$100', period: '/ 3 months', desc: 'Core risk management & lot math', features: ['Course 1: Small-Account Survival', 'Risk Calculator', 'Trade Journal', 'Community Access'], cta: 'Enrol Foundation', highlight: false },
+  { name: 'IB Pro', price: 'Via Exness IB', period: '', desc: 'Full academy + live signals', features: ['All Foundation courses', 'Aegis Filter Drills', 'Candle Replay', 'Live Desk Access', 'IB Verification Perk'], cta: 'Link Exness IB', highlight: true },
+  { name: 'Elite Desk', price: '$50', period: '/mo', desc: 'Executive cohort + 1-on-1', features: ['All IB Pro features', 'Executive Cohort', '1-on-1 Mentor Sessions', 'Priority Gate Reviews', 'Certificate of Completion'], cta: 'Enrol Elite', highlight: false },
 ]
 
 export function LandingPage() {
   const sectionRef = useScrollReveal()
+  const { openOnboarding } = useOnboarding()
 
   return (
     <div ref={sectionRef}>
@@ -61,15 +62,16 @@ export function LandingPage() {
             </p>
 
             <div className="login-reveal-up mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: '360ms' }}>
-            <NavLink
+            <button
+              type="button"
               id="academy-primary-action"
-              to="/login"
+              onClick={() => openOnboarding()}
               className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(212,175,55,0.28)]"
               style={{ background: 'linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22)', color: '#07130D' }}
             >
-              Start learning
+              Start onboarding
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </NavLink>
+            </button>
             <a
               href="https://achizzyfx.com"
               target="_blank"
@@ -163,7 +165,7 @@ export function LandingPage() {
 
           <div className="grid gap-8 md:grid-cols-4">
             {[
-              { step: '01', title: 'Start Free', desc: 'Begin with Small-Account Survival. Learn lot math and risk basics.' },
+              { step: '01', title: 'Enrol', desc: 'Begin with Small-Account Survival. Learn lot math and risk basics.' },
               { step: '02', title: 'Practice Drills', desc: 'Interactive labs: slider risks, candle replay, setup recognition.' },
               { step: '03', title: 'Pass Gates', desc: 'Score 80%+ on checkpoint exams to unlock the next phase.' },
               { step: '04', title: 'Go Live', desc: 'Trade with discipline on real accounts. Join the live desk.' },
@@ -225,6 +227,7 @@ export function LandingPage() {
                   <h3 className="text-lg font-bold text-white">{tier.name}</h3>
                   <div className="mt-3 flex items-baseline gap-1">
                     <span className="text-3xl font-extrabold text-[#D4AF37]">{tier.price}</span>
+                    {tier.period && <span className="text-xs text-[#93A29B]">{tier.period}</span>}
                   </div>
                   <p className="mt-2 text-sm text-[#93A29B]">{tier.desc}</p>
 
@@ -237,8 +240,9 @@ export function LandingPage() {
                     ))}
                   </ul>
 
-                  <NavLink
-                    to="/login"
+                  <button
+                    type="button"
+                    onClick={() => openOnboarding()}
                     className={`mt-7 block w-full rounded-full py-3.5 text-center text-sm font-bold transition-all hover:-translate-y-0.5 ${
                       tier.highlight
                         ? 'bg-gradient-to-r from-[#F0D98C] via-[#D4AF37] to-[#A07D22] text-[#07130D] hover:shadow-[0_8px_24px_rgba(212,175,55,0.3)]'
@@ -246,7 +250,7 @@ export function LandingPage() {
                     }`}
                   >
                     {tier.cta}
-                  </NavLink>
+                  </button>
                 </div>
               </div>
             ))}
@@ -264,14 +268,15 @@ export function LandingPage() {
           </div>
           <h2 className="text-3xl font-extrabold text-white md:text-4xl tracking-tight">Ready to Trade with Discipline?</h2>
           <p className="mt-4 text-lg text-[#93A29B]">Join 2,400+ traders learning risk-first at AchizzyFX Academy.</p>
-          <NavLink
-            to="/login"
+          <button
+            type="button"
+            onClick={() => openOnboarding()}
             className="group mt-10 inline-flex items-center gap-2 rounded-full px-10 py-4 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(212,175,55,0.35)]"
             style={{ background: 'linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22)', color: '#07130D' }}
           >
-            Enroll Now — It's Free
+            Begin Onboarding
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </NavLink>
+          </button>
         </div>
       </section>
     </div>

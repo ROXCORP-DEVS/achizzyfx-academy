@@ -23,7 +23,7 @@ const TESTIMONIALS = [
     name: 'Tunde A.',
     role: 'IB Pro Member',
     location: 'Port Harcourt, Nigeria',
-    text: 'Started with the free course while managing a $50 account. The candle replay drill is addictive — in a good way. My win rate went from 38% to 61% in two months.',
+    text: 'Started with the Foundation track while managing a $50 account. The candle replay drill is addictive — in a good way. My win rate went from 38% to 61% in two months.',
     rating: 5,
     initials: 'TA',
   },

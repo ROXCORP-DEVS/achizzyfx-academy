@@ -77,7 +77,7 @@ async function seed() {
   const [module3] = await db.insert(schema.modules).values({
     courseId: course1.id,
     title: "Module 3: Checkpoint 1 — Boss Challenge Gate",
-    description: "Pass the 80% accuracy threshold to earn RISK_GUARD Desk Rank & unlock Aegis Bot trial calls.",
+    description: "Pass the 80% accuracy threshold to earn RISK_GUARD Desk Rank & unlock Aegis Bot calls.",
     orderIndex: 3,
     hasCheckpoint: true,
     checkpointConfigJson: {
@@ -88,7 +88,7 @@ async function seed() {
       boss_virtual_balance_usd: 100,
       max_allowed_daily_drawdown_percent: 5.0,
       unlocks_desk_rank: "RISK_GUARD",
-      ecosystem_perk_unlocked: "Free trial calls on Aegis Filter Bot Telegram channel"
+      ecosystem_perk_unlocked: "Aegis Filter Bot Telegram channel access"
     }
   }).returning();
 

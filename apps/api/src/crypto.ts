@@ -1,4 +1,4 @@
-import { scrypt, randomBytes, timingSafeEqual } from "node:crypto";
+import { scrypt, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 
 const SCRYPT_KEYLEN = 64;
 const SCRYPT_COST = 16384;
@@ -25,7 +25,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 export function generateOtpCode(): string {
-  return randomBytes(3).toString("hex").slice(0, 6).padStart(6, "0").toUpperCase();
+  return randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
 
 export async function hashOtp(code: string): Promise<string> {
@@ -49,12 +49,3 @@ export async function safeCompareOtp(code: string, stored: string): Promise<bool
   });
 }
 
-export function generateRandomPassword(length = 16): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$";
-  const bytes = randomBytes(length);
-  let result = "";
-  for (let i = 0; i < length; i++) {
-    result += chars[bytes[i] % chars.length];
-  }
-  return result;
-}

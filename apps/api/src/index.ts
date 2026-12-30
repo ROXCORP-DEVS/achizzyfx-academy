@@ -66,11 +66,11 @@ await server.register(helmet, {
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "https://telegram.org"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", "data:", "https:", "https://t.me"],
+      imgSrc: ["'self'", "data:", "https:"],
       connectSrc: ["'self'", "https://achizzyfx.com"],
-      frameSrc: ["'self'", "https://telegram.org"]
+      frameSrc: ["'self'"]
     }
   },
   crossOriginEmbedderPolicy: false
@@ -91,7 +91,11 @@ await server.register(swagger, {
       description: "Production API for Forex Education, Interactive Drills, and CMS Course Builder",
       version: "1.0.0"
     },
-    servers: [{ url: process.env.RAILWAY_PUBLIC_DOMAIN || "http://localhost:3000" }]
+    servers: [{
+      url: process.env.RAILWAY_PUBLIC_DOMAIN
+        ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN.replace(/^https?:\/\//, "")}`
+        : "http://localhost:3000",
+    }]
   }
 });
 
@@ -105,7 +109,8 @@ server.setErrorHandler((error, request, reply) => {
   const err = error as any;
   const statusCode = err.statusCode ?? 500;
   const code = err.code || (statusCode === 404 ? "NOT_FOUND" : "INTERNAL_ERROR");
-  const message = statusCode >= 500
+  const safeProviderError = code === "EMAIL_NOT_CONFIGURED" || code === "EMAIL_SEND_FAILED";
+  const message = statusCode >= 500 && !safeProviderError
     ? (process.env.NODE_ENV === "production" ? "An unexpected error occurred." : err.message)
     : err.message;
 

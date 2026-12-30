@@ -1,15 +1,15 @@
-import { NavLink } from 'react-router-dom'
 import { CheckCircle2, ArrowRight } from 'lucide-react'
 import { useScrollReveal } from '@/hooks/useScrollReveal'
+import { useOnboarding } from '@/components/onboarding/OnboardingDialog'
 
 const TIERS = [
   {
     name: 'Foundation',
-    price: 'Free',
-    period: '',
+    price: '$100',
+    period: '/ 3 months',
     desc: 'Core risk management & lot math for beginners',
     features: ['Course 1: Small-Account Survival', 'Risk Calculator', 'Trade Journal', 'Community Access', 'Basic Desk Rank'],
-    cta: 'Start Free',
+    cta: 'Enrol Foundation',
     highlight: false,
   },
   {
@@ -17,7 +17,7 @@ const TIERS = [
     price: 'Via Exness IB',
     period: '',
     desc: 'Full academy access through Exness partnership',
-    features: ['All Foundation courses', 'Course 2: Aegis Multi-Timeframe', 'Interactive Drills (all 7 types)', 'Candle Replay', 'Live Desk Access', 'IB Verification Perk', 'Aegis Bot Trial'],
+    features: ['All Foundation courses', 'Course 2: Aegis Multi-Timeframe', 'Interactive Drills (all 7 types)', 'Candle Replay', 'Live Desk Access', 'IB Verification Perk', 'Aegis Bot Access'],
     cta: 'Link Exness IB',
     highlight: true,
   },
@@ -26,7 +26,7 @@ const TIERS = [
     price: '$50',
     period: '/month',
     desc: 'Executive cohort with 1-on-1 mentorship',
-    features: ['All IB Pro features', 'Executive Cohort Access', '1-on-1 Mentor Sessions', 'Priority Gate Reviews', 'Certificate of Completion', 'Custom Lesson Requests', 'Direct Telegram Support'],
+    features: ['All IB Pro features', 'Executive Cohort Access', '1-on-1 Mentor Sessions', 'Priority Gate Reviews', 'Certificate of Completion', 'Custom Lesson Requests', 'Direct Mentor Support'],
     cta: 'Enroll Elite',
     highlight: false,
   },
@@ -34,6 +34,7 @@ const TIERS = [
 
 export function PricingPage() {
   const revealRef = useScrollReveal()
+  const { openOnboarding } = useOnboarding()
 
   return (
     <div className="px-6 py-20 md:py-28">
@@ -41,7 +42,7 @@ export function PricingPage() {
         <div className="text-center mb-14">
           <span className="reveal-up stagger-1 text-xs font-bold text-[#D4AF37] tracking-wider">ACCESS TIERS</span>
           <h1 className="reveal-up stagger-2 mt-3 text-4xl font-extrabold text-white md:text-5xl">Choose Your Desk Level</h1>
-          <p className="reveal-up stagger-3 mx-auto mt-4 max-w-xl text-[#93A29B]">Every tier builds on the last. Start free, upgrade when you're ready to go deeper.</p>
+          <p className="reveal-up stagger-3 mx-auto mt-4 max-w-xl text-[#93A29B]">Every tier builds on the last. Choose your access level and complete onboarding to get started.</p>
         </div>
 
         <div className="grid gap-8 md:grid-cols-3">
@@ -82,8 +83,9 @@ export function PricingPage() {
                 ))}
               </ul>
 
-              <NavLink
-                to="/login"
+              <button
+                type="button"
+                onClick={() => openOnboarding()}
                 className={`relative mt-8 block w-full rounded-full py-3.5 text-center text-sm font-bold transition-all hover:-translate-y-0.5 ${
                   tier.highlight
                     ? 'bg-gradient-to-r from-[#F0D98C] via-[#D4AF37] to-[#A07D22] text-[#07130D] hover:shadow-[0_8px_24px_rgba(212,175,55,0.3)]'
@@ -91,7 +93,7 @@ export function PricingPage() {
                 }`}
               >
                 {tier.cta} <ArrowRight className="ml-1 inline h-4 w-4" />
-              </NavLink>
+              </button>
             </div>
           ))}
         </div>

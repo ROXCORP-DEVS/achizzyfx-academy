@@ -76,9 +76,9 @@ async function loadCompletedLessonIds(userId: string): Promise<Set<string>> {
   return new Set(rows.map(r => r.lessonId));
 }
 
-/** Premium lessons need a paid Academy seat; everything else is open to members. */
-function isLocked(isPremium: boolean, academyActive: boolean): boolean {
-  return isPremium && !academyActive;
+/** Every lesson requires an active paid Academy seat. */
+function isLocked(_isPremium: boolean, academyActive: boolean): boolean {
+  return !academyActive;
 }
 
 export async function lmsRoutes(fastify: FastifyInstance) {
@@ -174,7 +174,9 @@ export async function lmsRoutes(fastify: FastifyInstance) {
         category_slug: o.course.slug,
         category_name: o.course.title,
         module_title: o.module.title,
-        summary: summaryByLesson.get(o.lesson.id) ?? null,
+        summary: isLocked(o.lesson.isPremium, member.academyActive)
+          ? null
+          : (summaryByLesson.get(o.lesson.id) ?? null),
         completed: completed.has(o.lesson.id),
       })),
     });

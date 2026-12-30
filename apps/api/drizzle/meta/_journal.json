@@ -22,6 +22,13 @@
       "when": 1797896990791,
       "tag": "0002_lms_content",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797897000791,
+      "tag": "0003_auth_hardening_flutterwave",
+      "breakpoints": true
     }
   ]
 }

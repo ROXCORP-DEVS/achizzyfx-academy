@@ -12,7 +12,7 @@ const COURSES = [
     modules: 3,
     lessons: 6,
     hours: 2,
-    locked: false,
+    locked: true,
   },
   {
     id: 'aegis-multi-timeframe',
@@ -42,6 +42,12 @@ const TIER_COLORS: Record<string, string> = {
   FREE_FOUNDATION: 'text-[#18B76B] bg-[#18B76B]/10 border-[#18B76B]/25',
   IB_PRO: 'text-[#D4AF37] bg-[#D4AF37]/10 border-[#D4AF37]/25',
   ELITE_DESK: 'text-[#F0D98C] bg-[#F0D98C]/10 border-[#F0D98C]/25',
+}
+
+const TIER_LABELS: Record<string, string> = {
+  FREE_FOUNDATION: 'FOUNDATION',
+  IB_PRO: 'IB PRO',
+  ELITE_DESK: 'ELITE DESK',
 }
 
 const DIFF_COLORS: Record<string, string> = {
@@ -76,7 +82,7 @@ export function CoursesPage() {
                   <div className="absolute inset-0 flex items-center justify-center bg-[#07130D]/60 backdrop-blur-sm">
                     <div className="flex items-center gap-2 rounded-full border border-[#d4af37]/20 bg-[#0B1C15]/90 px-4 py-2">
                       <Lock className="h-4 w-4 text-[#D4AF37]" />
-                      <span className="text-xs font-bold text-[#D4AF37]">{course.tier.replace(/_/g, ' ')}</span>
+                      <span className="text-xs font-bold text-[#D4AF37]">{TIER_LABELS[course.tier] ?? course.tier.replace(/_/g, ' ')}</span>
                     </div>
                   </div>
                 )}
@@ -87,7 +93,7 @@ export function CoursesPage() {
               <div className="p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider ${TIER_COLORS[course.tier]}`}>
-                    {course.tier.replace(/_/g, ' ')}
+                    {TIER_LABELS[course.tier] ?? course.tier.replace(/_/g, ' ')}
                   </span>
                   <span className={`text-[10px] font-bold tracking-wider ${DIFF_COLORS[course.difficulty]}`}>
                     {course.difficulty}

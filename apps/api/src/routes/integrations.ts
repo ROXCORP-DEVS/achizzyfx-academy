@@ -1,52 +1,149 @@
 import { FastifyInstance } from "fastify";
 import crypto from "node:crypto";
 import { db, schema } from "../db/index.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+
+function safeCompareSecret(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+interface FlutterwaveVerifyResponse {
+  status?: string;
+  data?: {
+    id?: number | string;
+    status?: string;
+    amount?: number | string;
+    currency?: string;
+    customer?: { email?: string };
+  };
+}
+
+async function verifyFlutterwaveTransaction(txId: string | number, secretKey: string): Promise<FlutterwaveVerifyResponse> {
+  const response = await fetch(
+    `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(String(txId))}/verify`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(8000),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Flutterwave verify HTTP ${response.status}`);
+  }
+  return (await response.json()) as FlutterwaveVerifyResponse;
+}
 
 export async function integrationRoutes(fastify: FastifyInstance) {
-  // POST /api/v1/webhooks/paystack — Verified Paystack Webhook
-  fastify.post("/api/v1/webhooks/paystack", async (request, reply) => {
-    const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
-    if (!paystackSecret) {
-      return reply.status(500).send({ error: "Paystack not configured" });
-    }
-    const signature = request.headers["x-paystack-signature"] as string;
-
-    const hash = crypto.createHmac("sha512", paystackSecret)
-      .update(JSON.stringify(request.body))
-      .digest("hex");
-
-    if (hash !== signature) {
-      return reply.status(401).send({ error: "Unauthorized", message: "Invalid Paystack HMAC signature." });
+  // POST /api/v1/webhooks/flutterwave — Verified, idempotent Flutterwave Webhook
+  fastify.post("/api/v1/webhooks/flutterwave", async (request, reply) => {
+    const secretHash = process.env.FLW_SECRET_HASH;
+    if (!secretHash) {
+      return reply.status(500).send({ error: "Flutterwave webhook not configured" });
     }
 
-    const event = request.body as any;
-
-    if (event && event.event === "charge.success") {
-      const customerEmail = event.data.customer.email;
-      const amountPaid = event.data.amount / 100; // in Naira
-      const reference = event.data.reference;
-
-      const user = await db.query.users.findFirst({
-        where: eq(schema.users.email, customerEmail)
+    const header = request.headers["verif-hash"];
+    const provided = Array.isArray(header) ? header[0] : header;
+    if (!provided || !safeCompareSecret(String(provided), secretHash)) {
+      return reply.status(401).send({
+        error: "Unauthorized",
+        message: "Invalid Flutterwave signature.",
       });
+    }
 
-      if (user) {
-        // Upgrade to ELITE_DESK
-        await db.update(schema.users)
-          .set({ tier: "ELITE_DESK" })
-          .where(eq(schema.users.id, user.id));
+    const event = request.body as {
+      event?: string;
+      data?: { id?: string | number; status?: string };
+    } | null;
 
-        await db.insert(schema.entitlementGrants).values({
-          userId: user.id,
-          source: "PAYSTACK",
-          tier: "ELITE_DESK",
-          status: "ACTIVE",
-          externalRef: reference
-        });
+    if (event?.event !== "charge.completed" || event?.data?.status !== "successful") {
+      return reply.status(200).send({ status: "success" });
+    }
 
-        console.log(`Paystack payment verified ($${amountPaid} NGN) for ${customerEmail}. Upgraded to ELITE_DESK.`);
-      }
+    const secretKey = process.env.FLW_SECRET_KEY;
+    if (!secretKey) {
+      return reply.status(500).send({ error: "Flutterwave not configured" });
+    }
+
+    const txId = event?.data?.id;
+    if (!txId) {
+      return reply.status(200).send({ status: "success" });
+    }
+
+    let verification: FlutterwaveVerifyResponse;
+    try {
+      verification = await verifyFlutterwaveTransaction(txId, secretKey);
+    } catch (err) {
+      request.log.error({ err, txId }, "Flutterwave transaction verification failed");
+      return reply.status(502).send({ error: "Transaction verification failed" });
+    }
+
+    const tx = verification?.data;
+    if (
+      verification?.status !== "success" ||
+      tx?.status !== "successful" ||
+      Number(tx?.id) !== Number(txId)
+    ) {
+      return reply.status(200).send({ status: "success" });
+    }
+
+    const customerEmail = tx?.customer?.email;
+    if (typeof customerEmail !== "string" || !customerEmail) {
+      return reply.status(200).send({ status: "success" });
+    }
+
+    const minAmountRaw = process.env.FLW_ACADEMY_MIN_AMOUNT?.trim();
+    const minAmount = minAmountRaw ? Number(minAmountRaw) : 0;
+    if (!Number.isFinite(minAmount) || minAmount < 0) {
+      request.log.error({ raw: minAmountRaw }, "Invalid FLW_ACADEMY_MIN_AMOUNT configuration");
+      return reply.status(503).send({ error: "Flutterwave configuration invalid" });
+    }
+
+    const amount = Number(tx?.amount ?? 0);
+    if (!Number.isFinite(amount) || amount < minAmount) {
+      return reply.status(200).send({ status: "success" });
+    }
+
+    const externalRef = `FLW_TX_${tx.id}`;
+    const existingGrant = await db.query.entitlementGrants.findFirst({
+      where: eq(schema.entitlementGrants.externalRef, externalRef),
+    });
+    if (existingGrant) {
+      return reply.status(200).send({ status: "success" });
+    }
+
+    const user = await db.query.users.findFirst({
+      where: sql`LOWER(${schema.users.email}) = ${customerEmail.toLowerCase()}`,
+    });
+    if (!user) {
+      request.log.warn({ externalRef, customerEmail }, "Flutterwave payment for unknown user");
+      return reply.status(200).send({ status: "success" });
+    }
+
+    const inserted = await db.insert(schema.entitlementGrants)
+      .values({
+        userId: user.id,
+        source: "FLUTTERWAVE",
+        tier: "ELITE_DESK",
+        status: "ACTIVE",
+        externalRef,
+      })
+      .onConflictDoNothing()
+      .returning({ id: schema.entitlementGrants.id });
+
+    if (inserted.length > 0) {
+      await db.update(schema.users)
+        .set({ tier: "ELITE_DESK" })
+        .where(eq(schema.users.id, user.id));
+      request.log.info(
+        { externalRef, email: customerEmail, amount },
+        "Flutterwave payment verified. Upgraded user to ELITE_DESK."
+      );
     }
 
     return reply.status(200).send({ status: "success" });
@@ -57,53 +154,36 @@ export async function integrationRoutes(fastify: FastifyInstance) {
     preHandler: [fastify.authenticateJwt]
   }, async (request, reply) => {
     const userId = (request as any).user!.userId;
-    const body = request.body as { exnessEmail?: string; exnessClientUid?: string };
+    const body = (request.body ?? {}) as { exnessEmail?: string; exnessClientUid?: string };
 
     const user = await db.query.users.findFirst({
       where: eq(schema.users.id, userId)
     });
-
     if (!user) return reply.status(404).send({ error: "User Not Found" });
 
     const exnessEmail = body.exnessEmail || user.exnessEmail || user.email;
     const exnessClientUid = body.exnessClientUid || user.exnessClientUid || "";
 
-    // Simulated Partnership API Check against Exness Partner System
-    // In production, performs authenticated HTTPS request to Exness Partner API
-    const isIbLinked = exnessClientUid.length > 5 || exnessEmail.includes("exness");
-    const simulatedLots = isIbLinked ? 12.5 : 0.0;
-
-    const newTier = isIbLinked && simulatedLots >= 0.1 ? "IB_PRO" : user.tier;
-
+    // The Exness Partner API is not integrated yet. Fail closed: persist the submitted
+    // details for manual review, but never grant IB_PRO or set ibVerified without a real
+    // provider check.
     await db.update(schema.users)
       .set({
         exnessEmail,
         exnessClientUid,
-        ibVerified: isIbLinked,
-        ib30dLots: simulatedLots.toString(),
+        ibVerified: false,
+        ib30dLots: "0",
         ibLastCheckedAt: new Date(),
-        tier: newTier
       })
       .where(eq(schema.users.id, userId));
 
-    if (isIbLinked && newTier === "IB_PRO") {
-      await db.insert(schema.entitlementGrants).values({
-        userId,
-        source: "EXNESS_IB",
-        tier: "IB_PRO",
-        status: "ACTIVE",
-        externalRef: `EXNESS_IB_${exnessClientUid}`
-      });
-    }
-
-    return reply.send({
-      userId,
-      exnessEmail,
-      exnessClientUid,
-      ibVerified: isIbLinked,
-      ib30dLots: simulatedLots,
-      tier: newTier,
-      verifiedAt: new Date().toISOString()
+    return reply.status(503).send({
+      error: {
+        code: "EXNESS_NOT_CONFIGURED",
+        message: "Exness IB verification is not available yet. Your details were saved for manual review; no tier change was applied.",
+      },
+      ibVerified: false,
+      pendingManualReview: true,
     });
   });
 }

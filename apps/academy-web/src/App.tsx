@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { PortalLayout } from '@/components/layout/PortalLayout'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import { PublicLayout } from '@/components/layout/PublicLayout'
+import { OnboardingProvider } from '@/components/onboarding/OnboardingDialog'
 
 // Lazy load portal pages for code splitting
 const LandingPage = lazy(() => import('@/pages/public/LandingPage').then(m => ({ default: m.LandingPage })))
@@ -71,6 +72,7 @@ export function App() {
 
   return (
     <ErrorBoundary>
+      <OnboardingProvider>
       <Suspense fallback={<LoadingScreen />}>
         <Routes>
         {/* Public pages */}
@@ -109,6 +111,7 @@ export function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      </OnboardingProvider>
       <Toaster />
     </ErrorBoundary>
   )

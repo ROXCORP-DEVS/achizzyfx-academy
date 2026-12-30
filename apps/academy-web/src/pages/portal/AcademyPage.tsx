@@ -100,7 +100,7 @@ export function AcademyPage() {
           <div className="min-w-0 flex-1">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#18b76b]/30 bg-[#18b76b]/10 px-2.5 py-1 text-[10px] font-bold tracking-[0.14em] text-[var(--emerald-soft)]">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              {member.academy_active ? 'VERIFIED ACADEMY ACCESS' : 'FOUNDATION ACCESS'}
+              {member.academy_active ? 'VERIFIED ACADEMY ACCESS' : 'ENROLMENT REQUIRED'}
             </span>
             <h1 className="mt-3 text-2xl md:text-3xl font-extrabold text-white tracking-tight">
               AchizzyFX Academy
@@ -110,7 +110,7 @@ export function AcademyPage() {
                 ? `Your Forex Academy workspace and Abuja learning-hub curriculum are ready${
                     progress.total_lessons > 0 ? ` — ${progress.completed} of ${progress.total_lessons} lessons complete.` : '.'
                   }`
-                : `Free foundation lessons are open to you. The Abuja learning-hub curriculum unlocks with an Academy seat${
+                : `Your Academy seat is not active yet. Enrol to unlock the full curriculum and Abuja learning-hub access${
                     progress.total_lessons > 0 ? ` — ${progress.completed} of ${progress.total_lessons} lessons complete.` : '.'
                   }`}
             </p>
@@ -127,7 +127,7 @@ export function AcademyPage() {
               </div>
             )}
 
-            {nextUp ? (
+            {nextUp && !nextUp.locked ? (
               <Link
                 to={`/portal/academy/lesson/${nextUp.slug}`}
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--gradient-gold)] px-5 py-3 text-sm font-bold text-[#07130D] shadow-[0_8px_24px_rgba(212,175,55,0.22)] transition-shadow hover:shadow-[0_10px_32px_rgba(212,175,55,0.34)] min-h-[44px]"
@@ -136,6 +136,11 @@ export function AcademyPage() {
                 Continue: {nextUp.title}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
+            ) : !member.academy_active && progress.total_lessons > 0 ? (
+              <p className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[var(--gold-soft)]">
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                Enrol to unlock the full curriculum.
+              </p>
             ) : (
               progress.total_lessons > 0 && (
                 <p className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[var(--emerald-soft)]">

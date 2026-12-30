@@ -105,7 +105,7 @@ export function RiskPreview() {
               to="/portal/toolkit"
               className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F0D98C] via-[#D4AF37] to-[#A07D22] px-5 py-3 text-sm font-bold text-[#07130D] transition-shadow hover:shadow-[0_8px_24px_rgba(212,175,55,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0D98C] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1C15]"
             >
-              Open the free risk calculator
+              Open the risk calculator
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
             </NavLink>
           </div>

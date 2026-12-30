@@ -1,49 +1,33 @@
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/lib/auth'
 import { api } from '@/lib/api'
-import { Shield, GraduationCap, ArrowRight, Loader2, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
+import { useOnboarding } from '@/components/onboarding/OnboardingDialog'
+import { Shield, GraduationCap, ArrowRight, Loader2, Mail, Eye, EyeOff, User } from 'lucide-react'
 
-type AuthMode = 'main' | 'email-signin' | 'email-register' | 'email-verify' | 'email-forgot' | 'email-reset'
+type AuthMode = 'main' | 'email-signin' | 'email-verify' | 'email-forgot' | 'email-reset'
 
 // Signing into the academy lands you in its own LMS, not the signals desk.
 const ACADEMY_HOME = '/portal/academy'
-
-interface TelegramWidgetUser {
-  id: number
-  first_name: string
-  last_name?: string
-  username?: string
-  photo_url?: string
-  auth_date: number
-  hash: string
-}
 
 export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { refresh } = useAuth()
+  const { openOnboarding } = useOnboarding()
 
   const [mode, setMode] = useState<AuthMode>('main')
   const [isLogin, setIsLogin] = useState(false)
   const [error, setError] = useState('')
   const [showPassword, setShowPassword] = useState(false)
 
-  const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [telegramUsername, setTelegramUsername] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
 
   const [emailCode, setEmailCode] = useState('')
   const [otpNotice, setOtpNotice] = useState('')
   const [resetCode, setResetCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
-
-  // Telegram is optional and runtime-configured: the widget only renders once the API
-  // reports a bot, so enabling it never requires rebuilding the SPA.
-  const [telegramBot, setTelegramBot] = useState<string | null>(null)
-  const widgetRef = useRef<HTMLDivElement>(null)
 
   // Mouse spotlight tracking
   const cardRef = useRef<HTMLDivElement>(null)
@@ -62,83 +46,6 @@ export function LoginPage() {
   const returnToPath =
     returnToParam && /^\/(portal|onboarding)(\/|$)/.test(returnToParam) ? returnToParam : ACADEMY_HOME
 
-  // Ask the Academy API whether a Telegram bot is wired up before showing the widget.
-  useEffect(() => {
-    let cancelled = false
-    api
-      .get<{ enabled: boolean; botUsername: string | null }>('/v1/auth/telegram-config')
-      .then((cfg) => {
-        if (!cancelled && cfg?.enabled && cfg.botUsername) setTelegramBot(cfg.botUsername)
-      })
-      .catch(() => {
-        /* no Telegram here — email and password stay available */
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  // Telegram Login Widget: the bot posts the signed payload straight to our callback, so
-  // there is no redirect and no cross-host state to carry.
-  useEffect(() => {
-    if (!telegramBot || !widgetRef.current) return
-    const host = widgetRef.current
-    ;(window as unknown as { onTelegramAuth?: (user: TelegramWidgetUser) => void }).onTelegramAuth = (
-      user
-    ) => {
-      setIsLogin(true)
-      api
-        .post<{ token: string }>('/v1/auth/telegram', user)
-        .then(() => refresh())
-        .then((profile) => {
-          if (profile) navigate(returnToPath, { replace: true })
-          else setError('Telegram sign-in did not complete. Try email and password.')
-        })
-        .catch((err: Error) => setError(err.message || 'Telegram sign-in failed.'))
-        .finally(() => setIsLogin(false))
-    }
-    const script = document.createElement('script')
-    script.async = true
-    script.src = 'https://telegram.org/js/telegram-widget.js?22'
-    script.setAttribute('data-telegram-login', telegramBot)
-    script.setAttribute('data-size', 'large')
-    script.setAttribute('data-radius', '24')
-    script.setAttribute('data-userpic', 'false')
-    script.setAttribute('data-request-access', 'write')
-    script.setAttribute('data-onauth', 'onTelegramAuth(user)')
-    host.appendChild(script)
-    return () => {
-      host.innerHTML = ''
-      delete (window as unknown as { onTelegramAuth?: unknown }).onTelegramAuth
-    }
-  }, [telegramBot, navigate, refresh, returnToPath])
-
-  const handleEmailRegister = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    if (!fullName.trim()) { setError('Enter your full name'); return }
-    if (password !== confirmPassword) { setError('Passwords do not match'); return }
-    if (password.length < 8 || !/\d/.test(password)) { setError('Password must be at least 8 characters and contain a number'); return }
-
-    setIsLogin(true)
-    try {
-      // The Academy's own sign-up: it writes to the Academy database and mails the
-      // verification code through Mailjet. Telegram is optional here, not a prerequisite.
-      await api.post<{ userId: string }>('/v1/auth/register', {
-        email,
-        password,
-        fullName: fullName.trim(),
-        telegramUsername: telegramUsername.replace(/^@/, '').trim() || undefined,
-      })
-      setOtpNotice('')
-      setMode('email-verify')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed')
-    } finally {
-      setIsLogin(false)
-    }
-  }
-
   const handleEmailSignin = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
@@ -156,6 +63,13 @@ export function LoginPage() {
         // Seeded and bridge-provisioned accounts exist without a password. The reset OTP
         // is what creates one, so route straight there instead of showing a dead end.
         setMode('email-forgot')
+        setError('')
+      } else if (apiErr.code === 'EMAIL_NOT_VERIFIED') {
+        // The account exists and the password was right — only the mailbox is unproven, so
+        // hand the visitor the OTP form they need instead of a message they have to act on.
+        setMode('email-verify')
+        setEmailCode('')
+        setOtpNotice('Enter the 6-digit verification code we emailed you, or resend a new code.')
         setError('')
       } else {
         setError(apiErr.message || 'Login failed')
@@ -178,6 +92,20 @@ export function LoginPage() {
       navigate(returnToPath)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed')
+    } finally {
+      setIsLogin(false)
+    }
+  }
+
+  const handleResendVerification = async () => {
+    setError('')
+    if (!email.trim()) { setError('Enter your email address first'); return }
+    setIsLogin(true)
+    try {
+      const res = await api.post<{ message?: string }>('/v1/auth/resend-verification', { email })
+      setOtpNotice(res.message || 'We sent a new 6-digit code to your email.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend code')
     } finally {
       setIsLogin(false)
     }
@@ -274,21 +202,11 @@ export function LoginPage() {
             {/* ── Main Mode ─────────────────────────────────────────────── */}
             {mode === 'main' && (
               <>
-                {telegramBot ? (
-                  <div ref={widgetRef} className="login-reveal-up flex justify-center" style={{ animationDelay: '240ms' }} />
-                ) : (
-                  <div className="login-reveal-up mb-1 text-center text-[11px] text-[#93A29B]" style={{ animationDelay: '240ms' }}>
-                    Sign in with your email and password.
-                  </div>
-                )}
+                <div className="login-reveal-up text-center text-[11px] text-[#93A29B]" style={{ animationDelay: '240ms' }}>
+                  Sign in with your email and password.
+                </div>
 
                 <div className="login-reveal-up mt-6" style={{ animationDelay: '320ms' }}>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[#d4af37]/30 to-transparent" />
-                    <span className="text-xs font-semibold text-[#93A29B]">OR</span>
-                    <div className="flex-1 h-px bg-gradient-to-r from-transparent via-[#d4af37]/30 to-transparent" />
-                  </div>
-
                   <div className="space-y-3">
                     <button
                       onClick={() => { setMode('email-signin'); setError('') }}
@@ -299,7 +217,7 @@ export function LoginPage() {
                     </button>
 
                     <button
-                      onClick={() => { setMode('email-register'); setError('') }}
+                      onClick={() => { setError(''); openOnboarding({ returnTo: returnToPath }) }}
                       className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#18b76b]/15 bg-[#18b76b]/5 px-4 py-3 text-sm font-medium text-[#93A29B] transition-all hover:border-[#18b76b]/30 hover:bg-[#18b76b]/10 hover:text-white"
                     >
                       <User className="h-4 w-4" />
@@ -364,42 +282,6 @@ export function LoginPage() {
               </form>
             )}
 
-            {/* ── Email Register ────────────────────────────────────────── */}
-            {mode === 'email-register' && (
-              <form onSubmit={handleEmailRegister} className="space-y-4">
-                <h3 className="text-lg font-bold text-white">Create Account</h3>
-
-                <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Full name</label>
-                  <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your name" className={inputClass} required />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Email</label>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Telegram @username <span className="text-[#93A29B]/60">(optional)</span></label>
-                  <input type="text" value={telegramUsername} onChange={(e) => setTelegramUsername(e.target.value)} placeholder="@your_username" className={inputClass} />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Password</label>
-                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="8+ characters, incl. a number" className={inputClass} required />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[#93A29B] mb-1.5 block">Confirm Password</label>
-                  <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Repeat password" className={inputClass} required />
-                </div>
-
-                <button type="submit" disabled={isLogin} className={btnPrimary} style={btnPrimaryStyle}>
-                  {isLogin ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating...</> : <>Create Account <ArrowRight className="h-4 w-4" /></>}
-                </button>
-
-                <button type="button" onClick={() => { setMode('main'); setError('') }} className="w-full text-center text-xs text-[#93A29B] hover:text-[#d4af37] transition-colors">
-                  &larr; Back
-                </button>
-              </form>
-            )}
-
             {/* ── Email Verify ──────────────────────────────────────────── */}
             {mode === 'email-verify' && (
               <form onSubmit={handleVerifyEmail} className="space-y-4">
@@ -414,6 +296,15 @@ export function LoginPage() {
 
                 <button type="submit" disabled={isLogin} className={btnPrimary} style={btnPrimaryStyle}>
                   {isLogin ? <><Loader2 className="h-4 w-4 animate-spin" /> Verifying...</> : <>Verify & Sign In <ArrowRight className="h-4 w-4" /></>}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={isLogin}
+                  className="w-full text-center text-xs text-[#d4af37] hover:underline disabled:opacity-50"
+                >
+                  Resend verification code
                 </button>
 
                 <button type="button" onClick={() => { setMode('main'); setError('') }} className="w-full text-center text-xs text-[#93A29B] hover:text-[#d4af37] transition-colors">

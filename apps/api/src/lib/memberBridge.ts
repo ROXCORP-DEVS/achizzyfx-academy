@@ -135,7 +135,7 @@ export async function verifyWebSession(token: string): Promise<WebMember | null>
 /**
  * Finds or creates the local row that represents a main-site member.
  * Matches on Telegram id first (the stable identity), then the legacy chat id,
- * then email — mirroring the lookup order used by /api/v1/auth/telegram.
+ * then email.
  */
 export async function provisionMember(member: WebMember): Promise<string | null> {
   const existing =
