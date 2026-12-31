@@ -13,6 +13,7 @@ import { studentRoutes } from "./routes/student.js";
 import { adminRoutes } from "./routes/admin.js";
 import { integrationRoutes } from "./routes/integrations.js";
 import { lmsRoutes } from "./routes/lms.js";
+import { debugRoutes } from "./routes/debug.js";
 import { ensureLmsContent } from "./db/seedLms.js";
 import { authenticateJwt } from "./middleware/auth.js";
 
@@ -129,6 +130,7 @@ await server.register(lmsRoutes);
 await server.register(studentRoutes);
 await server.register(adminRoutes);
 await server.register(integrationRoutes);
+await server.register(debugRoutes);
 
 // Health check endpoint with DB connectivity
 server.get("/health", async () => {
