@@ -1,19 +1,11 @@
 import { useState, useEffect, useTransition, useDeferredValue } from 'react'
-import { api, signals } from '@/lib/api'
+import { api, signals, Signal } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { TrendingUp, Clock, Loader2, ArrowUpRight, ArrowDownRight, ChevronDown } from 'lucide-react'
 import { GlassCard } from '@/components/shared/GlassCard'
 import { ConfidenceMeter } from '@/components/charts'
 
-type Signal = {
-  id: number
-  generated_at: string
-  symbol: string
-  direction: string
-  verdict: string
-  score: number
-  confidence: number
-  price: string | null
+type SignalExtended = Signal & {
   entry: string | null
   sl: string | null
   tp1: string | null
@@ -25,7 +17,7 @@ type Signal = {
 
 export function SignalsPage() {
   const { user } = useAuth()
-  const [signalsData, setSignalsData] = useState<Signal[]>([])
+  const [signalsData, setSignalsData] = useState<SignalExtended[]>([])
   const [loading, setLoading] = useState(true)
   const [direction, setDirection] = useState<string>('')
   const [expandedId, setExpandedId] = useState<number | null>(null)
@@ -52,7 +44,8 @@ export function SignalsPage() {
       const params: Record<string, string> = { limit: '20' }
       if (direction) params.direction = direction
       const data = await signals.list(params)
-      setSignalsData(data.signals)
+      // API returns basic Signal[], cast to SignalExtended[] with optional fields
+      setSignalsData(data.signals as SignalExtended[])
     } catch (err) {
       console.error('Failed to load signals:', err)
     } finally {
@@ -103,19 +96,19 @@ export function SignalsPage() {
             </div>
           ) : (
             <>
-              {deferredSignals.map((signal, index) => (
-                <div key={signal.id} className="group stagger-item" style={{ animationDelay: `${index * 50}ms` }}>
+              {deferredSignals.map((signal: SignalExtended, index) => (
+                <div key={signal.id} className="group stagger-item" style={{ animationDelay: index * 50 + 'ms' }}>
                   <button
                     onClick={() => setExpandedId(expandedId === signal.id ? null : signal.id)}
                     className="w-full flex items-center gap-3 md:gap-4 px-4 md:px-5 py-3.5 md:py-4 text-left hover:bg-white/[0.02] active:bg-white/[0.04] transition-colors min-h-[64px]"
                     aria-expanded={expandedId === signal.id}
-                    aria-controls={`signal-detail-${signal.id}`}
+                    aria-controls={'signal-detail-' + signal.id}
                   >
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg shrink-0 ${
+                    <div className={'flex h-10 w-10 items-center justify-center rounded-lg shrink-0 ' + (
                       signal.verdict === 'BUY' || signal.direction === 'BUY'
                         ? 'bg-[#18b76b]/20 text-[#18b76b]'
                         : 'bg-[#DC2626]/20 text-[#DC2626]'
-                    }`}>
+                    )}>
                       {signal.verdict === 'BUY' || signal.direction === 'BUY'
                         ? <ArrowUpRight className="h-5 w-5" />
                         : <ArrowDownRight className="h-5 w-5" />}
@@ -123,11 +116,11 @@ export function SignalsPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-semibold text-white truncate">{signal.symbol}</p>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                        <span className={'text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ' + (
                           signal.verdict === 'BUY' || signal.direction === 'BUY'
                             ? 'bg-[#18b76b]/20 text-[#18b76b]'
                             : 'bg-[#DC2626]/20 text-[#DC2626]'
-                        }`}>
+                        )}>
                           {signal.verdict || signal.direction}
                         </span>
                       </div>
@@ -145,10 +138,11 @@ export function SignalsPage() {
                         </p>
                       </div>
                     </div>
-                    <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform shrink-0 ${expandedId === signal.id ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={'h-4 w-4 text-slate-500 transition-transform shrink-0 ' + (expandedId === signal.id ? 'rotate-180' : '')} />
                   </button>
+
                   {expandedId === signal.id && (
-                    <div id={`signal-detail-${signal.id}`} className="px-4 md:px-5 pb-4 pt-1" role="region" aria-label={`Signal details for ${signal.symbol`}>
+                    <div id={'signal-detail-' + signal.id} className="px-4 md:px-5 pb-4 pt-1" role="region" aria-label={'Signal details for ' + signal.symbol}>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 md:gap-3 mb-3">
                         <PriceBox label="Entry" value={signal.entry || signal.price} />
                         <PriceBox label="Stop Loss" value={signal.sl} color="#DC2626" />
@@ -161,7 +155,7 @@ export function SignalsPage() {
                           <div
                             className="h-full rounded-full transition-all duration-500"
                             style={{
-                              width: `${Math.min(100, (signal.score / 10) * 100)}%`,
+                              width: Math.min(100, (signal.score / 10) * 100) + '%',
                               background: signal.score >= 7
                                 ? 'linear-gradient(90deg, #18b76b, #34d399)'
                                 : signal.score >= 4
@@ -210,9 +204,9 @@ function formatTimeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime()
   const mins = Math.floor(diff / 60000)
   if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
+  if (mins < 60) return mins + 'm ago'
   const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours}h ago`
+  if (hours < 24) return hours + 'h ago'
   const days = Math.floor(hours / 24)
-  return `${days}d ago`
+  return days + 'd ago'
 }
