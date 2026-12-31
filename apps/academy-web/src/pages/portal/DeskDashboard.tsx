@@ -5,7 +5,7 @@ import {
   CreditCard, Shield, Sparkles, TrendingUp, Zap,
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
-import { api } from '@/lib/api'
+import { api, signals } from '@/lib/api'
 import { cn, timeAgo } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
@@ -30,15 +30,13 @@ type Signal = {
 export function DeskDashboard() {
   const navigate = useNavigate()
   const { user, isLoading } = useAuth()
-  const [signals, setSignals] = useState<Signal[]>([])
+  const [signalsData, setSignalsData] = useState<Signal[]>([])
   const [loadingSignals, setLoadingSignals] = useState(true)
 
-  // Hooks must run before any early return: guarding above the effect made the
-  // signed-out -> signed-in transition throw a hook-count mismatch.
   useEffect(() => {
     let cancelled = false
-    api.get<{ signals: Signal[] }>('/signals', { limit: '5' })
-      .then((data) => { if (!cancelled) setSignals(data.signals || []) })
+    signals.latest(5)
+      .then((data) => { if (!cancelled) setSignalsData(data.signals || []) })
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoadingSignals(false) })
     return () => { cancelled = true }
@@ -144,11 +142,11 @@ export function DeskDashboard() {
               </div>
             ))}
           </div>
-        ) : signals.length === 0 ? (
+        ) : signalsData.length === 0 ? (
           <EmptyState icon={Sparkles} title="No signals yet" description="The desk publishes new readouts when the market session opens." className="py-10 md:py-14" />
         ) : (
           <ul className="divide-y divide-[var(--border-subtle)]">
-            {signals.map((signal) => {
+            {signalsData.map((signal) => {
               const isBuy = signal.verdict === 'BUY' || signal.direction === 'BUY'
               return (
                 <li key={signal.id} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-white/[0.025] md:px-5">

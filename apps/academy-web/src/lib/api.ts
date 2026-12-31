@@ -1,10 +1,5 @@
 const API_BASE = '/api'
 
-// Auth and LMS are one service now: everything under /api/v1 is this Academy's own Fastify
-// API, which owns its users table and mints its own session cookie. The main site origin is
-// kept only for the signals/billing surfaces that still live there.
-export const AUTH_API_ORIGIN = 'https://achizzyfx.com'
-
 class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) {
     super(message)
@@ -18,8 +13,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     ...((options.headers as Record<string, string>) || {}),
   }
 
-  // Identity lives in the Academy's own HttpOnly `academy_session` cookie, which the
-  // /api/v1 proxy forwards to the API. Same-origin, so this only has to say "send it".
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
@@ -30,9 +23,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    // This API uses two shapes: routes under /api/v1 return `error` as a plain string, while
-    // the member bridge returns `error: { code, message }`. Accept both, and keep the code so
-    // callers can branch on e.g. PASSWORD_NOT_SET.
     const detail =
       (typeof body?.error === 'string' && body.error) ||
       body?.error?.message ||
@@ -46,8 +36,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   get: <T>(path: string, params?: Record<string, string | undefined>) => {
-    // request() owns the API_BASE prefix, so only the query string is derived
-    // from a parsed URL here. Returning url.pathname would double the prefix.
     const search = params
       ? (() => {
           const sp = new URLSearchParams()
@@ -167,4 +155,67 @@ export const lms = {
     api.post<{ lesson_id: string; already_completed: boolean; xp_awarded: number; progress: LmsProgress }>(
       `/v1/lms/lessons/${key}/complete`,
     ),
+}
+
+// ─── Signals ────────────────────────────────────────────────────────────────
+
+export type Signal = {
+  id: number
+  generated_at: string
+  symbol: string
+  direction: string
+  verdict: string
+  score: number
+  confidence: number
+  price: string | null
+}
+
+export const signals = {
+  list: (params?: { limit?: string; status?: string }) =>
+    api.get<{ signals: Signal[] }>('/v1/signals', params),
+  latest: (limit = 5) =>
+    api.get<{ signals: Signal[] }>('/v1/signals/latest', { limit: String(limit) }),
+  detail: (id: number) =>
+    api.get<Signal>(`/v1/signals/${id}`),
+}
+
+// ─── Billing ────────────────────────────────────────────────────────────────
+
+export type BillingPlan = {
+  id: string
+  code: string
+  name: string
+  description: string | null
+  price_amount: number
+  price_currency: string
+  interval: 'monthly' | 'annually' | 'one_time'
+  features: string[]
+}
+
+export type Subscription = {
+  id: number
+  plan_code: string
+  plan_name: string
+  status: string
+  currency: string
+  amount: string
+  current_period_end: string
+  cancel_at_period_end: boolean
+}
+
+export const billing = {
+  plans: () => api.get<{ plans: BillingPlan[] }>('/v1/billing/plans'),
+  checkout: (planCode: string) => api.post<{ checkout_url: string }>('/v1/billing/checkout', { plan_code: planCode }),
+  portal: () => api.post<{ portal_url: string }>('/v1/billing/portal'),
+  subscription: () => api.get<{ subscription: Subscription | null }>('/v1/billing/subscription'),
+}
+
+// ─── Exness IB ────────────────────────────────────────────────────────────────
+
+export const exness = {
+  verify: (exnessEmail?: string, exnessClientUid?: string) =>
+    api.post<{ ibVerified: boolean; pendingManualReview: boolean }>('/v1/integrations/exness/verify', {
+      exnessEmail,
+      exnessClientUid,
+    }),
 }
