@@ -4,8 +4,12 @@ import { eq, asc, inArray } from "drizzle-orm";
 
 // Temporary debug endpoint to extract all courses
 // REMOVE AFTER USE
+console.log("[DEBUG] debug.ts loaded, registering debug routes");
+
 export async function debugRoutes(fastify: FastifyInstance) {
+  console.log("[DEBUG] Registering /api/v1/debug/courses-dump");
   fastify.get("/api/v1/debug/courses-dump", async (_request, reply) => {
+    console.log("[DEBUG] /api/v1/debug/courses-dump called");
     const courses = await db.query.courses.findMany({
       orderBy: [asc(schema.courses.orderIndex)],
     });
@@ -62,8 +66,10 @@ export async function debugRoutes(fastify: FastifyInstance) {
     return reply.send({ courses: result });
   });
 
+  console.log("[DEBUG] Registering /api/v1/debug/courses-index");
   // Also provide index
   fastify.get("/api/v1/debug/courses-index", async (_request, reply) => {
+    console.log("[DEBUG] /api/v1/debug/courses-index called");
     const courses = await db.query.courses.findMany({
       orderBy: [asc(schema.courses.orderIndex)],
     });
