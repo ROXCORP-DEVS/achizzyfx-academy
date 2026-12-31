@@ -2,10 +2,13 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-COPY package.json ./
+COPY apps/admin-web/package.json apps/admin-web/tsconfig.json ./
+COPY apps/admin-web/vite.config.ts ./
+COPY apps/admin-web/index.html ./
+COPY apps/admin-web/src ./src
+COPY apps/admin-web/public ./public
 RUN npm install
 
-COPY . .
 RUN npm run build
 
 FROM node:20-alpine

@@ -10,9 +10,11 @@ RUN npm install && npm run build
 
 # Build API
 WORKDIR /app
-COPY package.json ./
-RUN npm install
-COPY . .
+COPY apps/api/package.json ./
+RUN npm install --legacy-peer-deps
+COPY apps/api/tsconfig.json ./
+COPY apps/api/src ./src
+COPY apps/api/drizzle ./drizzle
 RUN npm run build
 
 FROM node:20-alpine
@@ -23,7 +25,6 @@ ENV NODE_ENV=production
 
 COPY --from=builder /app/shared-schemas/dist ./shared-schemas/dist
 COPY --from=builder /app/shared-schemas/package.json ./shared-schemas/
-COPY --from=builder /app/package.json ./
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/drizzle ./drizzle
 COPY --from=builder /app/node_modules ./node_modules

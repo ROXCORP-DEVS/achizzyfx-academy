@@ -22,8 +22,8 @@
 
 [services.admin-web]
   name = "achizzyfx-admin-web"
-  source = "."
-  dockerfile = "apps/admin-web/Dockerfile"
+  source = "apps/admin-web"
+  dockerfile = "Dockerfile"
   envVars = [
     { key = "NODE_ENV", value = "production" },
     { key = "PORT", value = "3001" },
