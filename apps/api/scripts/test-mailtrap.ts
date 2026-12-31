@@ -16,7 +16,7 @@
  */
 
 import { config } from "dotenv";
-config({ path: ".env" });
+config({ path: "C:/Users/OWNER/Documents/GitHub/achizzyfx-academy/apps/api/.env" });
 
 import nodemailer from "nodemailer";
 
@@ -135,7 +135,7 @@ async function sendTestEmail(provider: ProviderConfig, to: string): Promise<void
     const res = await fetch(provider.apiUrl!, {
       method: "POST",
       headers: {
-        "Api-Token": provider.token!,
+        "Authorization": `Bearer ${provider.token!}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

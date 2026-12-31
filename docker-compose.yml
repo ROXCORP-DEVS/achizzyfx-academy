@@ -43,6 +43,9 @@ services:
       DATABASE_URL: postgres://achizzy_admin:achizzy_secure_password@postgres:5432/achizzyfx_academy
       REDIS_URL: redis://redis:6379
       JWT_SECRET: achizzyfx_prod_jwt_super_secret_key_2026
+      MAILTRAP_API_TOKEN: ${MAILTRAP_API_TOKEN}
+      MAILTRAP_FROM_EMAIL: ${MAILTRAP_FROM_EMAIL:-noreply@academy.achizzyfx.com}
+      MAILTRAP_FROM_NAME: ${MAILTRAP_FROM_NAME:-AchizzyFX Academy}
     ports:
       - "3000:3000"
     depends_on:

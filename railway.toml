@@ -1,0 +1,21 @@
+[build]
+  builder = "dockerfile"
+  dockerfile = "apps/api/Dockerfile"
+
+[deploy]
+  healthcheckPath = "/ready"
+  healthcheckTimeout = 300
+  restartPolicyType = "on_failure"
+  restartPolicyMaxRetries = 10
+
+[services.api]
+  name = "achizzyfx-api"
+  source = "."
+  dockerfile = "apps/api/Dockerfile"
+  envVars = [
+    { key = "NODE_ENV", value = "production" },
+    { key = "PORT", value = "3000" },
+    { key = "MAILTRAP_API_TOKEN", value = "${MAILTRAP_API_TOKEN}" },
+    { key = "MAILTRAP_FROM_EMAIL", value = "${MAILTRAP_FROM_EMAIL}" },
+    { key = "MAILTRAP_FROM_NAME", value = "${MAILTRAP_FROM_NAME}" }
+  ]

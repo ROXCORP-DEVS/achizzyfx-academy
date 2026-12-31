@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { MailtrapClient } from "mailtrap";
 
 const PLACEHOLDER_PATTERN = /^(?:\?+|…+|\.{3,}|your[_-].*|<.*>|changeme|placeholder)$/i;
 
@@ -114,23 +115,19 @@ async function sendViaMailtrapApi(
   config: Extract<MailProvider, { kind: "mailtrap-api" }>,
   params: EmailPayload
 ): Promise<void> {
-  const res = await fetch(config.apiUrl, {
-    method: "POST",
-    headers: {
-      "Api-Token": config.token,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  const { MailtrapClient } = await import("mailtrap");
+  const client = new MailtrapClient({ token: config.token });
+  try {
+    await client.send({
       from: { email: config.fromEmail, name: config.fromName },
       to: [{ email: params.to }],
       subject: params.subject,
       html: params.html,
       category: "Academy Auth",
-    }),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    console.error(`[email] Mailtrap API error ${res.status}: ${body.slice(0, 500)}`);
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[email] Mailtrap API error: ${message}`);
     throw mailSendFailed();
   }
 }
