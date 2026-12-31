@@ -19,3 +19,13 @@
     { key = "MAILTRAP_FROM_EMAIL", value = "${MAILTRAP_FROM_EMAIL}" },
     { key = "MAILTRAP_FROM_NAME", value = "${MAILTRAP_FROM_NAME}" }
   ]
+
+[services.admin-web]
+  name = "achizzyfx-admin-web"
+  source = "."
+  dockerfile = "apps/admin-web/Dockerfile"
+  envVars = [
+    { key = "NODE_ENV", value = "production" },
+    { key = "PORT", value = "3001" },
+    { key = "VITE_API_URL", value = "${VITE_API_URL}" }
+  ]

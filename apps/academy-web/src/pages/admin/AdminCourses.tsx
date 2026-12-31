@@ -1,11 +1,20 @@
-import { useState } from 'react'
-import { BookOpen, Plus, Layers, ChevronRight, Eye, Edit3, Trash2 } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { BookOpen, Plus, Layers, ChevronRight, Eye, Edit3, Trash2, RefreshCw } from 'lucide-react'
+import { api } from '@/lib/api'
 
-const COURSES = [
-  { id: '1', title: 'Small-Account Survival & Aegis Discipline', slug: 'small-account-survival', tier: 'FREE_FOUNDATION', status: 'PUBLISHED', modules: 3, lessons: 6, version: 1 },
-  { id: '2', title: 'Aegis Multi-Timeframe Execution', slug: 'aegis-mtf', tier: 'IB_PRO', status: 'DRAFT', modules: 4, lessons: 8, version: 1 },
-  { id: '3', title: 'Elite Desk: Live Execution Mastery', slug: 'elite-desk', tier: 'ELITE_DESK', status: 'DRAFT', modules: 5, lessons: 10, version: 1 },
-]
+type Course = {
+  id: string
+  slug: string
+  title: string
+  subtitle?: string | null
+  description?: string | null
+  requiredTier: string
+  difficulty: string
+  status: string
+  version: number
+  modules?: number
+  lessons?: number
+}
 
 const BLOCK_TYPES = [
   { type: 'micro_concept', label: 'Concept', icon: Layers },
@@ -18,8 +27,42 @@ const BLOCK_TYPES = [
 ]
 
 export function AdminCourses() {
+  const [courses, setCourses] = useState<Course[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null)
   const [showBuilder, setShowBuilder] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadCourses() {
+      try {
+        setLoading(true)
+        const data = await api.get<{ courses: Course[] }>('/v1/admin/courses')
+        if (!cancelled) {
+          setCourses(data.courses)
+          setError(null)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load courses')
+          setCourses([])
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    loadCourses()
+    return () => { cancelled = true }
+  }, [])
+
+  const refresh = () => {
+    setLoading(true)
+    api.get<{ courses: Course[] }>('/v1/admin/courses')
+      .then(data => { setCourses(data.courses); setError(null) })
+      .catch(err => { setError(err instanceof Error ? err.message : 'Failed to load courses') })
+      .finally(() => setLoading(false))
+  }
 
   return (
     <div className="space-y-6">
@@ -28,49 +71,73 @@ export function AdminCourses() {
           <h1 className="text-2xl font-bold text-white">Course Builder</h1>
           <p className="text-sm text-[#93A29B]">Create and manage courses, modules, lessons, and interactive blocks</p>
         </div>
-        <button className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(212,175,55,0.3)]" style={{ background: 'linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22)', color: '#07130D' }}>
-          <Plus className="h-4 w-4" /> New Course
-        </button>
+        <div className="flex items-center gap-2">
+          {error && (
+            <button onClick={refresh} className="flex items-center gap-1 rounded-lg border border-[#d4af37]/20 px-3 py-1.5 text-xs text-[#CFD9D4] hover:bg-[#d4af37]/10 hover:text-[#D4AF37] transition-colors">
+              <RefreshCw className="h-3 w-3" /> Retry
+            </button>
+          )}
+          <button className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(212,175,55,0.3)]" style={{ background: 'linear-gradient(135deg, #F0D98C, #D4AF37 52%, #A07D22)', color: '#07130D' }}>
+            <Plus className="h-4 w-4" /> New Course
+          </button>
+        </div>
       </div>
 
-      {!showBuilder ? (
+      {loading ? (
+        <div className="flex h-[400px] items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <div className="h-8 w-8 rounded-full border-2 border-[#d4af37]/20 border-t-[#d4af37] animate-spin" />
+            <p className="text-xs font-mono text-[#93A29B] tracking-wider">LOADING COURSES</p>
+          </div>
+        </div>
+      ) : error ? (
+        <div className="rounded-xl border border-[#d4af37]/10 bg-[rgba(11,28,21,0.85)] p-6 backdrop-blur-sm text-center">
+          <p className="text-sm text-[#93A29B]">{error}</p>
+        </div>
+      ) : !showBuilder ? (
         /* Course List */
         <div className="space-y-3">
-          {COURSES.map((course) => (
-            <div key={course.id} className="rounded-xl border border-[#d4af37]/10 bg-[rgba(11,28,21,0.85)] p-5 backdrop-blur-sm hover:border-[#d4af37]/25 transition-colors">
-              <div className="flex items-center gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/10 border border-[#d4af37]/20">
-                  <BookOpen className="h-5 w-5 text-[#D4AF37]" />
-                </div>
-                <div className="flex-1 min-w-0">
+          {courses.length === 0 ? (
+            <div className="rounded-xl border border-[#d4af37]/10 bg-[rgba(11,28,21,0.85)] p-6 backdrop-blur-sm text-center">
+              <p className="text-sm text-[#93A29B]">No courses yet. Create your first course.</p>
+            </div>
+          ) : (
+            courses.map((course) => (
+              <div key={course.id} className="rounded-xl border border-[#d4af37]/10 bg-[rgba(11,28,21,0.85)] p-5 backdrop-blur-sm hover:border-[#d4af37]/25 transition-colors">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4af37]/10 border border-[#d4af37]/20">
+                    <BookOpen className="h-5 w-5 text-[#D4AF37]" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-white truncate">{course.title}</h3>
+                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                        course.status === 'PUBLISHED' ? 'bg-[#18B76B]/15 text-[#18B76B]' : 'bg-[#D4AF37]/15 text-[#D4AF37]'
+                      }`}>{course.status}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-[10px] text-[#93A29B] mt-1">
+                      <span>{course.modules ?? 0} modules</span>
+                      <span>{course.lessons ?? 0} lessons</span>
+                      <span>v{course.version}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                        course.requiredTier === 'ELITE_DESK' ? 'bg-[#F0D98C]/15 text-[#F0D98C]' :
+                        course.requiredTier === 'IB_PRO' ? 'bg-[#D4AF37]/15 text-[#D4AF37]' :
+                        'bg-[#18B76B]/15 text-[#18B76B]'
+                      }`}>{course.requiredTier.replace(/_/g, ' ')}</span>
+                    </div>
+                  </div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-white truncate">{course.title}</h3>
-                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                      course.status === 'PUBLISHED' ? 'bg-[#18B76B]/15 text-[#18B76B]' : 'bg-[#D4AF37]/15 text-[#D4AF37]'
-                    }`}>{course.status}</span>
+                    <button onClick={() => { setSelectedCourse(course.id); setShowBuilder(true) }} className="flex items-center gap-1 rounded-lg border border-[#d4af37]/20 px-3 py-1.5 text-xs text-[#CFD9D4] hover:bg-[#d4af37]/10 hover:text-[#D4AF37] transition-colors">
+                      <Edit3 className="h-3 w-3" /> Edit
+                    </button>
+                    <button className="flex h-8 w-8 items-center justify-center rounded-lg text-[#93A29B] hover:bg-white/[0.04] hover:text-white transition-colors">
+                      <Eye className="h-4 w-4" />
+                    </button>
                   </div>
-                  <div className="flex items-center gap-3 text-[10px] text-[#93A29B] mt-1">
-                    <span>{course.modules} modules</span>
-                    <span>{course.lessons} lessons</span>
-                    <span>v{course.version}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                      course.tier === 'ELITE_DESK' ? 'bg-[#F0D98C]/15 text-[#F0D98C]' :
-                      course.tier === 'IB_PRO' ? 'bg-[#D4AF37]/15 text-[#D4AF37]' :
-                      'bg-[#18B76B]/15 text-[#18B76B]'
-                    }`}>{course.tier.replace(/_/g, ' ')}</span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setShowBuilder(true)} className="flex items-center gap-1 rounded-lg border border-[#d4af37]/20 px-3 py-1.5 text-xs text-[#CFD9D4] hover:bg-[#d4af37]/10 hover:text-[#D4AF37] transition-colors">
-                    <Edit3 className="h-3 w-3" /> Edit
-                  </button>
-                  <button className="flex h-8 w-8 items-center justify-center rounded-lg text-[#93A29B] hover:bg-white/[0.04] hover:text-white transition-colors">
-                    <Eye className="h-4 w-4" />
-                  </button>
                 </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       ) : (
         /* Builder View */
